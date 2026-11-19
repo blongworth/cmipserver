@@ -2,12 +2,19 @@
 
 DRY RUN by default: prints what it would fetch. --execute downloads. Runs on
 an HPC login node, or as a Slurm job over 5 GB (slurm/download_product.sbatch).
-Files land in <staging-root>/<rel_path> (reanalysis/<product>/...), never in
+Files land in <staging-root>/<rel_path> (<store_prefix>/...), never in
 the live store. Each file is checked:
 size against the upstream listing (or checksum, if the manifest has one),
 then readable NetCDF with the expected variable (and units, if given) and
 time inside the file's year. Failures are kept as .bad. sha256 is logged.
 Installing is a reviewed move (plan_moves.py install, then apply_moves.py).
+
+CDS fetch manifests (ERA5) are fetched with cdsapi: credentials come from
+the account's ~/.cdsapirc only. Each file is checked for its time steps,
+expver (final ERA5 only) and the reference file's variable, units, grid and
+levels (cds.check_fetched). Use a new staging root per run
+(<staging>/<product>/<date>) so leftovers never block a re-fetch.
+--workers runs that many CDS requests at once.
 
 Example:
     uv run scripts/download_product.py --fetch manifests/fetch/2026-11-20-20crv3.yaml \\
@@ -24,8 +31,13 @@ from dataclasses import asdict
 
 import polars as pl
 
+# Store files are only read; HDF5 file locking fails on VAST/NFS. Set before
+# HDF5 loads (netCDF4 is imported lazily).
+os.environ.setdefault("HDF5_USE_FILE_LOCKING", "FALSE")
+
 from whoi_cmip.download import (
     DEFAULT_PROTECTED,
+    Fetcher,
     Opener,
     requests_opener,
     run,
@@ -54,7 +66,11 @@ BAD = [
 ]
 
 
-def main(argv: list[str] | None = None, opener: Opener | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    opener: Opener | None = None,
+    fetcher: Fetcher | None = None,
+) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fetch", required=True, help="fetch manifest (plan_product.py)")
     ap.add_argument("--staging-root", required=True, help="no default: confirm path")
@@ -66,11 +82,19 @@ def main(argv: list[str] | None = None, opener: Opener | None = None) -> int:
         default=[DEFAULT_PROTECTED],
         help=f"refuse a staging root inside or above this (default {DEFAULT_PROTECTED})",
     )
+    ap.add_argument(
+        "--workers", type=int, default=1, help="files at once (CDS: e.g. 4)"
+    )
     args = ap.parse_args(argv)
 
     m = load(args.fetch, FetchManifest)
-    if any(i.url.startswith("globus://") for i in m.items):
+    if any((i.url or "").startswith("globus://") for i in m.items):
         ap.error("globus:// items: use scripts/download_globus.py --fetch")
+    is_cds = any(i.request is not None for i in m.items)
+    if is_cds and fetcher is None and args.execute:
+        from whoi_cmip.cds import cdsapi_fetcher
+
+        fetcher = cdsapi_fetcher()
     total_gb = sum(i.size_bytes or 0 for i in m.items) / 1e9
     if total_gb > SLURM_GB and "SLURM_JOB_ID" not in os.environ:
         print(
@@ -88,11 +112,13 @@ def main(argv: list[str] | None = None, opener: Opener | None = None) -> int:
         results = run(
             m,
             args.staging_root,
-            opener or requests_opener(),
+            opener or (None if is_cds else requests_opener()),
             execute=args.execute,
             protected=args.protect,
             progress=progress,
             check=check_fetched,
+            fetcher=fetcher,
+            workers=args.workers,
         )
     except ValueError as exc:
         ap.error(str(exc))

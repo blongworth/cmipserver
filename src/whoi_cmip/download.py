@@ -18,6 +18,11 @@ error, timeout, HTTP error), each mirror is tried in turn, resuming the same
 fails to connect (not one that drops mid-transfer) is skipped for the rest
 of the run. ``Result.url`` records
 the URL that worked.
+
+CDS items (``request`` set, ERA5) have no URL, size or checksum: a
+``fetcher`` writes ``<dst>.part`` from the API (no resume; a failed request
+is simply made again), and the content ``check`` is the verification, so it
+is required for them.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import os
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -58,6 +64,14 @@ class Item(Protocol):
 
 # check(path, item) -> problem or None (e.g. ``products.check_fetched``).
 Check = Callable[[Path, Item], str | None]
+# fetcher(item, target): CDS items (``cds.cdsapi_fetcher``); raises
+# FetchError (or OSError) on failure.
+Fetcher = Callable[[Item, Path], None]
+
+
+class FetchError(RuntimeError):
+    """A fetcher's request failed (the CDS refused or failed it)."""
+
 
 RESULT_STATUSES = (
     "would_download",
@@ -140,7 +154,8 @@ def _verify(
     size = path.stat().st_size
     if a.size_bytes is not None and size != a.size_bytes:
         return False, "size_mismatch", "", f"size {size} != {a.size_bytes}"
-    if a.checksum is None and a.size_bytes is None:
+    by_content = getattr(a, "request", None) is not None and check is not None
+    if a.checksum is None and a.size_bytes is None and not by_content:
         return False, "unverifiable", "", "no checksum and no size"
     algo = (a.checksum_type or "SHA256").lower() if a.checksum else "sha256"
     digest = sha256_file(path) if algo == "sha256" else _digest(path, algo)
@@ -162,51 +177,65 @@ def _digest(path: Path, algo: str) -> str:
 def download_one(
     a: Item,
     dst: Path,
-    opener: Opener,
+    opener: Opener | None,
     execute: bool,
     check: Check | None = None,
     dead_hosts: set[str] | None = None,
+    fetcher: Fetcher | None = None,
 ) -> Result:
     part = dst.with_name(dst.name + ".part")
     res = Result(a.rel_path, str(dst), "error", a.size_bytes)
+    is_cds = getattr(a, "request", None) is not None
     if dst.exists():
         ok, _, digest, err = _verify(dst, a, check)
         res.status, res.digest = ("present_ok" if ok else "present_bad"), digest
-        res.error = err
+        res.error, res.size_bytes = err, dst.stat().st_size
         return res
-    start = part.stat().st_size if part.exists() else 0
+    start = part.stat().st_size if part.exists() and not is_cds else 0
     if not execute:
         res.status = "would_resume" if start else "would_download"
         return res
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dead = set() if dead_hosts is None else dead_hosts
-    errors = []
-    for url in [u for u in [a.url, *getattr(a, "mirrors", [])] if u]:
-        if _host(url) in dead:
-            errors.append(f"{_host(url)}: skipped (unreachable earlier)")
-            continue
-        start = part.stat().st_size if part.exists() else 0
-        try:
-            chunks, resumed = opener(url, start)
-        except OSError as exc:  # includes requests' errors
-            errors.append(f"{_host(url)}: {type(exc).__name__}: {exc}")
-            if _unreachable(exc):  # could not connect: skip this host from now on
-                dead.add(_host(url))
-            continue
-        try:
-            mode = "ab" if (start and resumed) else "wb"
-            with open(part, mode) as f:
-                f.writelines(chunks)
-                f.flush()
-                os.fsync(f.fileno())
-        except OSError as exc:  # dropped mid-transfer; keep .part to resume
-            errors.append(f"{_host(url)}: {type(exc).__name__}: {exc}")
-            continue
-        res.url = url
-        break
-    else:
-        res.error = " | ".join(errors) or "no url"
+    if is_cds and (fetcher is None or check is None):
+        res.error = "cds item needs a fetcher and a content check"
         return res
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if is_cds:
+        try:
+            fetcher(a, part)
+        except (FetchError, OSError) as exc:
+            part.unlink(missing_ok=True)
+            res.error = f"{type(exc).__name__}: {exc}"
+            return res
+    else:
+        dead = set() if dead_hosts is None else dead_hosts
+        errors = []
+        for url in [u for u in [a.url, *getattr(a, "mirrors", [])] if u]:
+            if _host(url) in dead:
+                errors.append(f"{_host(url)}: skipped (unreachable earlier)")
+                continue
+            start = part.stat().st_size if part.exists() else 0
+            try:
+                chunks, resumed = opener(url, start)
+            except OSError as exc:  # includes requests' errors
+                errors.append(f"{_host(url)}: {type(exc).__name__}: {exc}")
+                if _unreachable(exc):  # could not connect: skip this host from now on
+                    dead.add(_host(url))
+                continue
+            try:
+                mode = "ab" if (start and resumed) else "wb"
+                with open(part, mode) as f:
+                    f.writelines(chunks)
+                    f.flush()
+                    os.fsync(f.fileno())
+            except OSError as exc:  # dropped mid-transfer; keep .part to resume
+                errors.append(f"{_host(url)}: {type(exc).__name__}: {exc}")
+                continue
+            res.url = url
+            break
+        else:
+            res.error = " | ".join(errors) or "no url"
+            return res
+    res.size_bytes = part.stat().st_size
     return finish_part(part, dst, a, check, res)
 
 
@@ -247,26 +276,43 @@ def items(manifest: RepairManifest | FetchManifest) -> Sequence[Item]:
 def run(
     manifest: RepairManifest | FetchManifest,
     staging_root: str | os.PathLike,
-    opener: Opener,
+    opener: Opener | None,
     execute: bool = False,
     protected: list[str | os.PathLike] = (),
     progress: Callable[[int, int, Result], None] | None = None,
     check: Check | None = None,
+    fetcher: Fetcher | None = None,
+    workers: int = 1,
 ) -> list[Result]:
+    """Download every item (in order; ``workers`` > 1 runs that many at
+    once, for CDS requests that mostly wait in the CDS queue)."""
     root = Path(staging_root)
     _check_staging_root(root, [Path(p) for p in protected])
-    todo = items(manifest)
+    todo = []
     seen: set[str] = set()
-    dead_hosts: set[str] = set()
-    out = []
-    for i, a in enumerate(todo):
+    for a in items(manifest):
         if a.rel_path in seen:
             continue  # the same file can be listed for several reasons
         seen.add(a.rel_path)
-        r = download_one(
-            a, _safe_join(root, a.rel_path), opener, execute, check, dead_hosts
-        )
-        out.append(r)
-        if progress:
-            progress(i, len(todo), r)
+        todo.append(a)
+    dead_hosts: set[str] = set()  # shared by the workers
+
+    def one(a: Item) -> Result:
+        dst = _safe_join(root, a.rel_path)
+        return download_one(a, dst, opener, execute, check, dead_hosts, fetcher)
+
+    out = []
+    if workers <= 1:
+        results = map(one, todo)
+    else:
+        ex = ThreadPoolExecutor(workers)
+        results = ex.map(one, todo)
+    try:
+        for i, r in enumerate(results):
+            out.append(r)
+            if progress:
+                progress(i, len(todo), r)
+    finally:
+        if workers > 1:
+            ex.shutdown()
     return out

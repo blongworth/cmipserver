@@ -528,6 +528,98 @@ Globus ls, which gives exact sizes and mtimes (no HEAD), and writes
 rollout level G-E1 (its files are not in the CDS layout of the `era5`
 tree).
 
+## Updating ERA5
+
+Decision (2026-11-18): ERA5 is updated monthly from the Copernicus Climate
+Data Store (CDS), **final ERA5 only**. Kept current: `single-levels/1hr` (33
+variables), `pressure-levels/6hr` (5 variables, 37 levels) and the monthly
+means (single and pressure levels). The 1 deg 3hr/6hr groups, 6hr single
+levels and daily latent heat flux are frozen history. Groups with a `cds`
+block in `manifests/products/era5.yaml` are the ones updated.
+
+How the source updates (CDS dataset pages, checked 2026-11-18):
+
+| CDS dataset | Updated | Latency |
+|---|---|---|
+| `reanalysis-era5-single-levels`, `reanalysis-era5-pressure-levels` (hourly) | daily | ~5 days (ERA5T) |
+| `reanalysis-era5-*-monthly-means` | monthly | ~6th of the next month |
+
+Data under ~3 months old is ERA5T (`expver` `0005`). The CDS overwrites it
+with final ERA5 (`expver` `0001`) 2-3 months after the month, and the two
+can differ (2021-09 to 2021-12 globally, 2024-07 to 2024-11 over the Alps).
+So a month is planned only once it is `final_lag_months` (3) old, and every
+downloaded time step must be `0001`. ERA5T never goes into
+`era5/reanalysis`; if it is wanted, it gets its own product and catalog
+(`era5t`, a rolling window), as CEDA and DKRZ do.
+
+**One-time setup (ladder L0).** A CDS account; accept the licence of each of
+the four datasets on its CDS page (Download tab); put the API key in
+`~/.cdsapirc` (mode 600), never in the repo, a log or a job script. Check
+the login and compute nodes reach the CDS:
+`curl -sI https://cds.climate.copernicus.eu/ | head -1` (and with `srun --pty`).
+If compute nodes can't, run the download step on a login node in `tmux`.
+
+**What one run does** (`slurm/update_product.sbatch`, `PRODUCT=era5`;
+outputs in `/proj/cmip6/updates/era5/<date>/`, downloads in
+`/proj/cmip6/tmp/staging/era5/<date>/`, a new staging dir per run):
+
+1. `plan_product.py` (no network): every file of the `cds` groups in the
+   window (default: the 12 months up to the newest final month) is
+   `missing`, `present_ok`, `present_incomplete` (a monthly-means year file
+   with fewer months than are now final), `present_preliminary` (holds
+   ERA5T, with `--check-expver`) or `present_unreadable` (report only).
+   One fetch manifest; `replaces: true` marks the last two.
+2. `download_product.py --execute --workers 4`: one CDS request per file,
+   one variable per request. Each file must have exactly the expected time
+   steps, `expver` `0001` everywhere, and the same variable name, units,
+   grid and levels as a reference file already on the store (the replaced
+   file, or the newest one of that variable). A year file that replaces an
+   older one must keep the months the old one held as final unchanged.
+   Failures stay in staging as `.bad`.
+3. Additions: `plan_moves.py install --auto-approve`. Approved only if the
+   product has `auto_install: additions`, every addition is planned (no
+   collision) and the download log is clean; then `apply_moves.py
+   --execute`. Otherwise the manifest stays unapproved for review.
+4. Replacements: `plan_moves.py replace` writes an **unapproved** manifest:
+   the live file goes to `/proj/cmip6/tmp/quarantine/<stamp>/...` (kept),
+   the staged file takes its path. Review, set `approved_by` /
+   `approved_on`, apply by hand, then rebuild the catalog (step 5).
+5. If anything was installed: `build_catalog.py --product era5` into the run
+   dir, `check_catalog.py --previous` against live, then
+   `promote_catalog.py --execute` (the old live files are copied to the
+   run's `catalog/live-before/` first). The site render stays manual.
+6. `report.md` in the run dir: files planned, download result, approvals,
+   replacements waiting, whether the catalog was promoted.
+
+Nothing is deleted and no file is overwritten in place: downloads and
+installs refuse an existing destination.
+
+```bash
+cd <repo>; mkdir -p logs
+# by hand (dry run of each step first, as for any product):
+R=/proj/cmip6/updates/era5/$(date -u +%F); S=/proj/cmip6/tmp/staging/era5/$(date -u +%F)
+uv run scripts/plan_product.py --product manifests/products/era5.yaml \
+    --store-root /proj/cmip6/data --out $R/plan --fetch-out $R/fetch.yaml --check-expver
+uv run scripts/download_product.py --fetch $R/fetch.yaml --staging-root $S \
+    --log $R/download-dry.parquet
+# the whole run as a job (resubmit with the same STAMP to resume):
+sbatch --export=ALL,PRODUCT=era5 slurm/update_product.sbatch
+sbatch --export=ALL,PRODUCT=era5,STAMP=2026-12-08 slurm/update_product.sbatch
+```
+
+Rollout ladder:
+
+| Level | What | Gate |
+|---|---|---|
+| L0 | setup above | `curl` reaches the CDS from where the download runs |
+| L1 | one day (`--group single-levels/1hr --variable 2m_temperature --window 2026-01-01 2026-01-01`) and one 2026 monthly-means file; install by hand | checks pass; header matches the 2025 neighbor |
+| L2 | ERA5T audit: `--window 2022-01-01 <final> --check-expver` (every new-CDS file, not just the job's window); replace the ERA5T files (reviewed) | replacements applied; audit shows no `present_preliminary` |
+| L3 | backfill by group and year with `PLAN_ARGS="--window ... --group ..."` (about 44k requests, ~2 TB), approvals by hand | catalog check passes after each batch |
+| L4 | `scrontab` on the 8th of each month (`0 6 8 * *`); set `auto_install: additions` after two clean manual months | monthly `report.md` |
+
+The replace path can also fix the known gaps in updated groups (pressure-level
+monthly means 2022 stop in September: the 2022 year file).
+
 ## Non-CMIP6 trees
 
 `/proj/cmip6/data/{era5,ocean_reanalysis,cmems,prism}`: inventoried, audited

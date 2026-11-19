@@ -95,7 +95,7 @@ def parse_reanalysis(
         if year is not None and int(year) not in spec.group_years(g):
             continue
         date = m.groupdict().get("date")
-        yrs = g.years or spec.years
+        yrs = spec.year_range(g)
         if date is not None and yrs and not yrs[0] <= int(date[:4]) <= yrs[1]:
             continue
         try:

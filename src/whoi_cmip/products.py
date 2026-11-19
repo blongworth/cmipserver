@@ -219,16 +219,18 @@ def store_status(
     store_root: str | os.PathLike,
     product: str,
     scan: pl.DataFrame | None = None,
+    prefix: str | None = None,
 ) -> pl.DataFrame:
     """One row per expected file (plus extra_local / possible_duplicate rows).
 
     ``expected`` is ``expected_files`` output, optionally with the
     ``remote_status`` columns; without them (offline) nothing is compared with
     upstream. ``scan``: holdings rows (``path``, ``file_type``) to search for
-    same-named files outside ``reanalysis/<product>/``.
+    same-named files outside the product directory (``prefix``, default
+    ``reanalysis/<product>``).
     """
     store = Path(store_root)
-    pdir = store / "reanalysis" / product
+    pdir = store / (prefix or f"reanalysis/{product}")
     online = "in_upstream" in expected.columns
     if not online:
         expected = expected.with_columns(
@@ -360,7 +362,12 @@ def fetch_items(status: pl.DataFrame) -> list[FetchItem]:
 def check_fetched(path: str | os.PathLike, item) -> str | None:
     """Content check for a downloaded file (``download.Check``). Returns the
     problem, or None if the file is a readable NetCDF holding the expected
-    variable (and units), with time inside the expected year."""
+    variable (and units), with time inside the expected year. CDS items
+    (``request`` set) go to ``cds.check_fetched``."""
+    if getattr(item, "request", None) is not None:
+        from whoi_cmip import cds
+
+        return cds.check_fetched(path, item)
     import netCDF4
 
     from whoi_cmip.ncinfo import NC_ERRORS, check_file

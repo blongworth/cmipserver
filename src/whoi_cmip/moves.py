@@ -17,7 +17,18 @@ valid CMIP6 file (``drs_status`` ok) is refused whole, so no tree is split.
 ``plan_install_moves``: each staged file of a product fetch manifest
 ``<staging_root>/<rel_path>`` -> ``<store_root>/<rel_path>``. An existing
 destination is a collision: reported, never planned (replacement is a
-separate, reviewed quarantine-and-install).
+separate, reviewed quarantine-and-install). Items marked ``replaces`` (CDS)
+are left to ``plan_replace_moves``.
+
+``plan_replace_moves``: for each ``replaces`` item of a fetch manifest, the
+live file -> ``<quarantine_root>/<stamp>/<rel_path>`` (kept, never
+deleted), then the staged file -> the live path. ``stamp`` is the fetch
+manifest's creation time, so a year file replaced every month gets a new
+quarantine path each time.
+
+``auto_approvable``: whether an install manifest may be approved without a
+person (a product's ``auto_install: additions``): additions only, every
+candidate planned, and a clean download log.
 """
 
 from __future__ import annotations
@@ -192,14 +203,17 @@ def plan_install_moves(
     """Install moves for staged product files.
 
     Report statuses: planned / not_staged / staged_size_mismatch /
-    staged_checksum_mismatch / collision.
+    staged_checksum_mismatch / collision / replacement (left to
+    ``plan_replace_moves``).
     """
     staging, store = Path(staging_root), Path(store_root)
     moves: list[Move] = []
     rows = []
     for it in fetch.items:
         staged, final = staging / it.rel_path, store / it.rel_path
-        if not staged.exists():
+        if it.replaces:
+            status = "replacement"
+        elif not staged.exists():
             status = "not_staged"
         elif it.size_bytes is not None and staged.stat().st_size != it.size_bytes:
             status = "staged_size_mismatch"
@@ -214,7 +228,7 @@ def plan_install_moves(
                     src=str(staged),
                     dst=str(final),
                     kind="install",
-                    note=f"{fetch.product}: {it.url}",
+                    note=f"{fetch.product}: {it.url or it.reason or 'cds'}",
                 )
             )
         rows.append({"src": str(staged), "dst": str(final), "status": status})
@@ -255,3 +269,86 @@ def plan_relocate(
         for r in report.filter(status="planned").iter_rows(named=True)
     ]
     return moves, report
+
+
+def plan_replace_moves(
+    fetch: FetchManifest,
+    staging_root: str,
+    store_root: str,
+    quarantine_root: str,
+) -> tuple[list[Move], pl.DataFrame]:
+    """Quarantine + install moves for staged replacements (``replaces``).
+
+    Report statuses: planned / not_staged / live_missing (nothing to
+    replace; plan it as an addition) / quarantine_occupied.
+    """
+    staging, store = Path(staging_root), Path(store_root)
+    stamp = fetch.created.strftime("%Y%m%dT%H%M%SZ")
+    qroot = Path(quarantine_root) / stamp
+    moves: list[Move] = []
+    rows = []
+    for it in fetch.items:
+        if not it.replaces:
+            continue
+        staged, live = staging / it.rel_path, store / it.rel_path
+        q = qroot / it.rel_path
+
+        def report(status, src=str(staged), dst=str(live)):
+            rows.append({"src": src, "dst": dst, "status": status})
+
+        if not staged.exists():
+            report("not_staged")
+        elif not os.path.lexists(live):
+            report("live_missing")
+        elif os.path.lexists(q):
+            report("quarantine_occupied", src=str(live), dst=str(q))
+        else:
+            note = f"{fetch.product}: {it.reason or 'replace'}"
+            moves.append(Move(src=str(live), dst=str(q), kind="quarantine", note=note))
+            report("planned", src=str(live), dst=str(q))
+            moves.append(
+                Move(src=str(staged), dst=str(live), kind="install", note=note)
+            )
+            report("planned")
+    return moves, pl.DataFrame(rows, schema=REPORT_SCHEMA)
+
+
+# download statuses that block auto-approval
+_BAD_DOWNLOAD = {
+    "checksum_mismatch",
+    "size_mismatch",
+    "content_bad",
+    "unverifiable",
+    "present_bad",
+    "error",
+    "would_download",
+    "would_resume",
+}
+
+
+def auto_approvable(
+    policy: str,
+    moves: list[Move],
+    report: pl.DataFrame,
+    download_log: pl.DataFrame | None,
+) -> str | None:
+    """None if an install manifest may be approved automatically, else why
+    not. Only for ``policy == "additions"``: at least one move, every move an
+    install, every addition ``planned`` (no collisions, nothing missing), and
+    a download log where every file downloaded or re-verified fine."""
+    if policy != "additions":
+        return f"auto_install is {policy!r}"
+    # replacements are planned separately (plan_replace_moves), never here
+    other = report.filter(~pl.col("status").is_in(["planned", "replacement"]))
+    if other.height:
+        return f"{other.height} candidates not planned ({sorted(set(other['status']))})"
+    if not moves:
+        return "no moves"
+    if any(m.kind != "install" for m in moves):
+        return "not additions only"
+    if download_log is None:
+        return "no download log"
+    bad = download_log.filter(pl.col("status").is_in(sorted(_BAD_DOWNLOAD)))
+    if bad.height:
+        return f"{bad.height} files with bad download status"
+    return None

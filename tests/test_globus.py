@@ -132,6 +132,27 @@ def test_source_globus_kind():
         Source(kind="https_index", base_url="globus://gdex/x/")
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"kind": "globus"},  # base_url required
+        {"kind": "https_index"},
+        {"kind": "cds", "base_url": "https://x.test/"},  # cds takes none
+        {"kind": "cds", "base_url": "globus://gdex/x/"},
+        {"kind": "cds", "final_lag_months": -1},
+    ],
+)
+def test_source_kinds_refused(kwargs):
+    with pytest.raises(ValidationError):
+        Source(**kwargs)
+
+
+def test_source_kinds_ok():
+    assert Source(kind="cds").base_url is None
+    Source(kind="https_index", base_url="https://x.test/")
+    Source(kind="globus", base_url="globus://gdex/ds633.0/")
+
+
 # --- resolving sources ---------------------------------------------------------
 
 

@@ -713,6 +713,35 @@ the incomplete files were re-fetched and the old ones set aside; nothing in the
 quarantine is needed. Proposal: delete after the owner confirms. Outside the
 catalog root.
 
+**ERA5T on the store** (open; found 2026-11-19 with `plan_product.py
+--check-expver` on the mount, read-only). New-CDS files carry an `expver`
+per time step: `0001` final ERA5, `0005` ERA5T (preliminary; the CDS
+overwrites it with final 2-3 months later, and the two can differ). Files
+fetched soon after the month hold ERA5T that was never replaced:
+- all 44 monthly-means files for 2025 (39 single-level, 5 pressure-level;
+  fetched 2026-01-22): November and December are `0005`;
+- `1hr/2m_temperature` 2025-12-01 to 2025-12-31 (fetched 2026-02-07) are
+  `0005`; September to November are `0001`. The other six 1hr variables
+  held to 2025 are probably the same (audit not run on them yet).
+
+Decision (2026-11-18): `era5/reanalysis` holds final ERA5 only; updates
+reject `0005`. The files above are replaced through the reviewed replace
+path (`docs/audit-runbook.md`, "Updating ERA5", ladder L2). If users want
+ERA5T, it gets its own product and catalog (`era5t`), never mixed in.
+
+Draft question for PIs (not sent):
+
+> The WHOI ERA5 holdings will be updated monthly with final ERA5, about
+> three months behind real time. ECMWF also publishes a preliminary version
+> (ERA5T) about five days behind, which it replaces with final ERA5 two to
+> three months later. The two usually agree closely but have differed
+> (September to December 2021 globally, July to November 2024 over the
+> Alps), and ERA5T has been republished after errors (January 2025). Would
+> you use ERA5T if we kept it as a separate collection (`era5t`, the last
+> few months only, files replaced or removed as final ERA5 arrives)? The
+> main ERA5 collection stays final-only either way, so code and results
+> based on it would not change under you.
+
 ### GLORYS12V1 (cataloged; open: duplicates)
 - **Monthly: 36 duplicate `_(1).nc` files.** 2019-2021 each have 24 files,
   `mercatorglorys12v1_gl12_mean_YYYYMM.nc` and `..._(1).nc`. Two pairs compared

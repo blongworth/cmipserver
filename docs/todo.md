@@ -183,21 +183,35 @@ Found 2026-11-18: the plans cover a one-time fill and catalog rebuilds, not
 getting new data into the store. Only the pieces below exist; the rest needs
 planning in `docs/deploy-plan.md` and `docs/audit-runbook.md` first.
 
-- [ ] **Decide the update policy per product**: which products get updates
-  (ERA5 at least), how often (regular or on demand), who runs them, and
-  whether ERA5T (preliminary, later replaced) goes on the store.
+- [ ] **Decide the update policy per product**: which products get updates,
+  how often (regular or on demand), who runs them. ERA5 decided 2026-11-18:
+  monthly, final ERA5 only (`docs/audit-runbook.md`, "Updating ERA5").
 - [ ] **Decide how often catalogs are checked and rebuilt** (regular or on
   demand, per product). Nothing in the docs assumes a nightly rebuild.
-- [ ] **ERA5 fetch path**: `manifests/products/era5.yaml` is catalog-only (no
-  source) and `download_product.py` reads only HTTPS autoindex listings, so
-  there is no way to fetch new ERA5 data. Needs a CDS source and download mode;
-  the CDS API key stays in the account's own credentials file, never the repo.
-  Plan for the old/new CDS format change (`time` vs `valid_time`).
-  Option (2026-12-02): NCAR GDEX ds633.x over Globus (`source.kind:
-  globus`, built). Pilot one file (runbook 6, ladder G-E1) and compare it
-  with the CDS file; GDEX names, layout and variables differ, so the
-  recommendation is a separate tree (`reanalysis/era5_gdex/`) with its own
-  catalog entry, not mixed into `era5`.
+- [x] **ERA5 fetch path** (code done 2026-11-19, tested offline only): `cds`
+  source in `era5.yaml`, `plan_product.py --window/--check-expver`,
+  `download_product.py` with `cdsapi` (key in `~/.cdsapirc` only),
+  `plan_moves.py install --auto-approve` / `replace`,
+  `slurm/update_product.sbatch`. New files are new-CDS format
+  (`valid_time`), like 2023 on; the catalog recipe already handles both.
+- [ ] **ERA5 rollout** (`docs/audit-runbook.md`, "Updating ERA5"): L0 CDS
+  account, licences, `~/.cdsapirc`, reachability from login/compute nodes;
+  L1 one day + one monthly file; L2 ERA5T audit over 2022 on and reviewed
+  replacement (44 monthly-means files for 2025, 1hr December 2025);
+  L3 backfill (~44k requests, ~2 TB: 1hr from 2022-11/2023-01, 6hr
+  pressure levels from 2022-11); L4 `scrontab` on the 8th, then
+  `auto_install: additions` after two clean manual months.
+- [ ] **ERA5 1hr `geopotential`**: a constant field (orography), ~23 GB/yr
+  if updated daily. Keep it in the updated group, or drop it from updates.
+- [ ] **ERA5 caveats on the site**: after the backfill, update `years` and
+  `caveats` for `era5` in `manifests/catalogs.yaml` ("final ERA5 through
+  <date>, updated monthly").
+- [ ] **ERA5 from NCAR GDEX** (option, 2026-12-02): ds633.x over Globus
+  (`source.kind: globus`, built). Pilot one file (runbook 6, ladder G-E1) and
+  compare it with the CDS file; GDEX names, layout and variables differ, so
+  the recommendation is a separate tree (`reanalysis/era5_gdex/`) with its own
+  catalog entry, not mixed into `era5`. Decide before the ERA5 backfill (L3)
+  whether bulk history comes from GDEX instead of ~44k CDS requests.
 - [ ] **20CRv3 and other HTTPS products**: updating works by hand (raise
   `years`, `plan_product.py`, download, approve, apply), but files changed
   upstream are only reported (`present_differs`), never re-fetched.
@@ -217,6 +231,8 @@ planning in `docs/deploy-plan.md` and `docs/audit-runbook.md` first.
   the above is decided: plan, download, approve, move, `check_nc` (generic),
   rebuild, check and promote, site news post.
 - [ ] Then add the update loop to `docs/pipeline-flowchart.html` (not before).
+- [ ] Quarantine growth: monthly-means year-file rewrites move ~3 GB a month
+  to `/proj/cmip6/tmp/quarantine`; nothing clears it. Decide a retention.
 
 ## CMIP6 repairs (plan 2026-11-30; runbook 3b-7)
 
@@ -339,3 +355,5 @@ Decide what to do with:
 
 - [ ] The owner questions in `docs/audit-findings.md`, "Owners" (1-9), now
   including the ECCOv5 `THETA_1992.nc` question. Claude drafts; Brett sends.
+- [ ] PI question: do users want ERA5T as a separate `era5t` collection?
+  Draft in `docs/audit-findings.md`, ERA5, "ERA5T on the store".

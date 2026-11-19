@@ -7,7 +7,9 @@
 - ``catalogs.yaml``: products to catalog (hand-written).
 - ``products/<product>.yaml``: a reanalysis product to add: source, groups of
   files, variables, years (hand-written). Products already on disk with no
-  fetch (ERA5) leave out ``source`` and may use ``{date:...}`` file names.
+  fetch leave out ``source`` and may use ``{date:...}`` file names. A ``cds``
+  source (ERA5) fetches the groups that have a ``cds`` block from the
+  Copernicus Climate Data Store; their end is open (resolved at plan time).
 - ``fetch/<date>-<product>.yaml``: files to download for a product (generated
   by ``plan_product.py``; only files missing from the store).
 - ``globus.yaml``: Globus collections: the VAST staging destination and the
@@ -243,24 +245,66 @@ def _token(v: str) -> str:
 
 
 class Source(_Strict):
-    # Fetcher plugin. https_index: autoindex pages, base_url https://.../
-    # globus: a collection in globus.yaml, base_url globus://<key>/<path>/
-    # (listed with Globus ls; downloaded with download_globus.py).
-    # Later: "cds" (ERA5).
-    kind: Literal["https_index", "globus"]
-    base_url: str
+    # Fetcher plugin.
+    # - https_index: Apache autoindex pages (e.g. PSL); base_url https://.../
+    # - globus: a collection in globus.yaml, base_url globus://<key>/<path>/
+    #   (listed with Globus ls; downloaded with download_globus.py).
+    # - cds: Copernicus Climate Data Store API (ERA5); no base_url.
+    kind: Literal["https_index", "globus", "cds"]
+    base_url: str | None = None
+    # cds only. A period is fetched once it is this many months old, so only
+    # final ERA5 is planned (ERA5T is replaced about 2-3 months later).
+    final_lag_months: int = 3
+    # cds only: every time step of a fetched file must carry this expver
+    # ("0001" final ERA5; "0005" is ERA5T).
+    expver: str = "0001"
+    # "additions": plan_moves.py install --auto-approve may approve pure
+    # additions that passed every check. Replacements are never auto-approved.
+    auto_install: Literal["none", "additions"] = "none"
 
     @model_validator(mode="after")
-    def _url(self) -> Source:
-        scheme = {"https_index": "https://", "globus": "globus://"}[self.kind]
+    def _kind(self) -> Source:
         v = self.base_url
-        if not v.startswith(scheme) or not v.endswith("/"):
-            raise ValueError(
-                f"{self.kind} base_url must start with {scheme} and end with '/': {v!r}"
-            )
-        if self.kind == "globus" and not GLOBUS_URL.match(v):
-            raise ValueError(f"globus base_url must be globus://<key>/<path>/: {v!r}")
+        if self.kind == "cds":
+            if v is not None:
+                raise ValueError("a cds source takes no base_url")
+        else:
+            scheme = {"https_index": "https://", "globus": "globus://"}[self.kind]
+            if v is None:
+                raise ValueError(f"{self.kind} source needs a base_url")
+            if not v.startswith(scheme) or not v.endswith("/"):
+                raise ValueError(
+                    f"{self.kind} base_url must start with {scheme} and end "
+                    f"with '/': {v!r}"
+                )
+            if self.kind == "globus" and not GLOBUS_URL.match(v):
+                raise ValueError(
+                    f"globus base_url must be globus://<key>/<path>/: {v!r}"
+                )
+        if self.final_lag_months < 0:
+            raise ValueError("final_lag_months must be >= 0")
         return self
+
+
+class CdsRequest(_Strict):
+    """How to request one file of a group from the CDS. The planner adds
+    ``product_type``, ``variable``, ``year``, ``month`` (and ``day`` for daily
+    files), ``data_format: netcdf`` and ``download_format: unarchived``;
+    ``request`` holds the rest (``time``, ``pressure_level``)."""
+
+    dataset: str
+    product_type: str
+    # First date updates may fill (earlier files are history, never planned).
+    start: date
+    request: dict[str, str | list[str]] = Field(default_factory=dict)
+
+    @field_validator("request")
+    @classmethod
+    def _reserved(cls, v: dict) -> dict:
+        bad = set(v) & {"product_type", "variable", "year", "month", "day"}
+        if bad:
+            raise ValueError(f"request sets planner keys {sorted(bad)}")
+        return v
 
 
 class GroupExpect(_Strict):
@@ -283,12 +327,16 @@ class ProductGroup(_Strict):
     # On-disk token -> catalog variable_id (e.g. T2m: 2m_temperature). Files
     # keep their names; only the catalog uses the alias.
     aliases: dict[str, str] = Field(default_factory=dict)
-    # [first, last], inclusive. Overrides the product's years.
-    years: tuple[int, int] | None = None
+    # [first, last], inclusive. Overrides the product's years. A cds group
+    # may leave last open (null): files are expected up to the current year.
+    years: tuple[int, int | None] | None = None
     # Local path under reanalysis/<product>/. Default mirrors the remote:
     # "{remote_dir}/{file}". Fields: remote_dir file variable year frequency level.
     path_template: str | None = None
     expect: GroupExpect | None = None
+    # Fetchable from a cds source: daily files ({date:%Y-%m-%d}, the request
+    # lists the hours in ``time``) or year files of monthly means ({year}).
+    cds: CdsRequest | None = None
 
     @field_validator("remote_dir")
     @classmethod
@@ -337,6 +385,25 @@ class ProductGroup(_Strict):
             _token(a)
         return self
 
+    @model_validator(mode="after")
+    def _cds(self) -> ProductGroup:
+        if self.cds is None:
+            return self
+        if self.aliases:
+            raise ValueError(f"{self.remote_dir}: cds groups use CDS names, no aliases")
+        if self.dated:
+            if date_spec(self.file_pattern) != "%Y-%m-%d":
+                raise ValueError(f"{self.remote_dir}: cds date files need %Y-%m-%d")
+            if not isinstance(self.cds.request.get("time"), list):
+                raise ValueError(f"{self.remote_dir}: daily cds files need a time list")
+        elif not self.yearly:
+            raise ValueError(f"{self.remote_dir}: cds groups need {{date}} or {{year}}")
+        return self
+
+    @property
+    def cds_daily(self) -> bool:
+        return self.cds is not None and self.dated
+
     @property
     def dated(self) -> bool:
         return "date" in _fields(self.file_pattern)
@@ -374,7 +441,24 @@ class ProductManifest(_Strict):
     # None: already on disk, catalog only (plan_product refuses it).
     source: Source | None = None
     years: tuple[int, int] | None = None
+    # Directory under the data root. Default reanalysis/<product>; ERA5 is
+    # era5/reanalysis.
+    store_dir: str | None = None
     groups: list[ProductGroup]
+
+    @field_validator("store_dir")
+    @classmethod
+    def _store_dir(cls, v: str | None) -> str | None:
+        return v if v is None else _check_rel(v.rstrip("/"))
+
+    @property
+    def store_prefix(self) -> str:
+        """Product directory relative to the data root."""
+        return self.store_dir or f"reanalysis/{self.product}"
+
+    @property
+    def is_cds(self) -> bool:
+        return self.source is not None and self.source.kind == "cds"
 
     @field_validator("product", "version")
     @classmethod
@@ -386,15 +470,24 @@ class ProductManifest(_Strict):
         if not self.groups:
             raise ValueError("at least one group")
         for g in self.groups:
-            if g.dated and self.source is not None:
+            if g.cds is not None and not self.is_cds:
+                raise ValueError(f"{g.remote_dir}: cds block needs a cds source")
+            # in a cds product, groups without a cds block are frozen history
+            if g.dated and self.source is not None and not self.is_cds:
                 raise ValueError(
                     f"{g.remote_dir}: {{date}} groups are catalog-only (no source)"
                 )
             yrs = g.years or self.years
             if g.yearly and yrs is None:
                 raise ValueError(f"{g.remote_dir}: {{year}} in file_pattern, no years")
-            if yrs is not None and yrs[0] > yrs[1]:
+            if yrs is not None and yrs[1] is None and g.cds is None:
+                raise ValueError(f"{g.remote_dir}: open year range needs a cds block")
+            if yrs is not None and yrs[1] is not None and yrs[0] > yrs[1]:
                 raise ValueError(f"{g.remote_dir}: bad year range {list(yrs)}")
+        cds_dirs = Counter(g.remote_dir for g in self.groups if g.cds is not None)
+        dup = [d for d, n in cds_dirs.items() if n > 1]
+        if dup:
+            raise ValueError(f"cds groups need distinct remote_dirs: {dup}")
         rows = self.expand()
         dup = [p for p, n in Counter(r["rel_path"] for r in rows).items() if n > 1]
         if dup:
@@ -411,18 +504,27 @@ class ProductManifest(_Strict):
             yrs.add(r["year"])
         return self
 
+    def year_range(self, g: ProductGroup) -> tuple[int, int] | None:
+        """Inclusive (first, last) years of a group; an open end is the
+        current year."""
+        yrs = g.years or self.years
+        if yrs is None:
+            return None
+        return yrs[0], yrs[1] if yrs[1] is not None else date.today().year
+
     def group_years(self, g: ProductGroup) -> list[int | None]:
         if not g.yearly:
             return [None]
-        y0, y1 = g.years or self.years
+        y0, y1 = self.year_range(g)
         return list(range(y0, y1 + 1))
 
     def expand(self) -> list[dict]:
         """One row per file. ``rel_path`` is relative to the store root
-        (``reanalysis/<product>/...``); ``remote_path`` to ``base_url``
+        (``<store_prefix>/...``); ``remote_path`` to ``base_url``
         (``url`` is None without a source). ``{date}`` groups are skipped."""
         out = []
         base_url = self.source.base_url if self.source else None
+        prefix = self.store_prefix
         for g in self.groups:
             if g.dated:
                 continue
@@ -440,9 +542,9 @@ class ProductManifest(_Strict):
                 remote = f"{g.remote_dir}/{fname}"
                 out.append(
                     {
-                        "url": base_url and base_url + remote,
+                        "url": base_url + remote if base_url else None,
                         "remote_path": remote,
-                        "rel_path": _check_rel(f"reanalysis/{self.product}/{local}"),
+                        "rel_path": _check_rel(f"{prefix}/{local}"),
                         "product": self.product,
                         "frequency": g.frequency,
                         "level": g.level,
@@ -458,7 +560,8 @@ class ProductManifest(_Strict):
 
 
 class FetchItem(_Strict):
-    url: str
+    # https_index items. CDS items have a request instead.
+    url: str | None = None
     # Relative to the store root and the staging root alike.
     rel_path: str
     size_bytes: int | None = None
@@ -470,10 +573,38 @@ class FetchItem(_Strict):
     variable_id: str | None = None
     year: int | None = None
     expect_units: str | None = None
+    # CDS items: the API request, and what the file must hold (the CDS
+    # publishes no size or checksum, so content is the check).
+    cds_dataset: str | None = None
+    request: dict[str, str | list[str]] | None = None
+    # time axis: n_steps steps from time_first to time_last (ISO, no zone)
+    n_steps: int | None = None
+    time_first: str | None = None
+    time_last: str | None = None
+    expver: str | None = None
+    # an existing store file of the same dataset: variable name, units, grid
+    # and levels must match it. For a replacement, the file being replaced.
+    reference_path: str | None = None
+    # True: the store already has rel_path (ERA5T or an incomplete year
+    # file); installing it is a reviewed quarantine-and-install.
+    replaces: bool = False
+    # why it was planned (missing / present_incomplete / present_preliminary)
+    reason: str | None = None
 
     @model_validator(mode="after")
     def _verifiable(self) -> FetchItem:
         _check_rel(self.rel_path)
+        if self.request is not None:
+            missing = [
+                k
+                for k in ("cds_dataset", "n_steps", "time_first", "time_last")
+                if getattr(self, k) is None
+            ]
+            if missing:
+                raise ValueError(f"{self.rel_path}: cds item needs {missing}")
+            return self
+        if self.url is None:
+            raise ValueError(f"{self.rel_path}: needs url or request")
         if self.size_bytes is None and self.checksum is None:
             raise ValueError(f"{self.rel_path}: needs size_bytes or checksum")
         return self
