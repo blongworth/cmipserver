@@ -145,8 +145,26 @@ Renaming `1/` to `vYYYYMMDD` is a separate, later `reorg` decision.
   `/1/<name>`. Not `KACE-1-0-G`: its empties are `day` files in `Amon`
   dirs, and repairing them in place would keep the wrong label.
 
+**Index URL** (tested 2026-11-30 from a laptop, not yet from hydra):
+`https://esgf-node.ornl.gov/esgf-1-5-bridge`, ORNL's bridge from the
+esg-search API to the US Globus index. The old LLNL esg-search URL
+redirects there; `esgf-node.ornl.gov/esg-search/search` returns a web page,
+not JSON. A test File query for CESM2-WACCM historical `Amon/tas` returned
+every field `check_esgf` reads (size, SHA256 checksum, version, latest,
+retracted, replica, data_node) and four copies (UCAR original; ORNL, ANL and
+DIAS replicas), all reachable over HTTPS with Range support. The US index
+and the European Solr indexes are not fully in sync: re-check
+`dataset_not_on_esgf` results against a European index before trusting
+them.
+
 ```bash
-uv run scripts/check_esgf.py --scan $R/scan --out $R/esgf --index-url <URL> --source-id CESM2
+IDX=https://esgf-node.ornl.gov/esgf-1-5-bridge
+uv run scripts/check_esgf.py --scan $R/scan --out $R/esgf --index-url $IDX --source-id CESM2
+# only datasets with broken or missing files (problem register, 3b); prints
+# progress every 10 datasets. Queries can take ~40 s each: Ctrl-C is safe,
+# the cache is saved and a re-run skips what is done
+uv run scripts/check_esgf.py --scan $R/scan --out $R/esgf --index-url $IDX \
+    --issues $REG/issues.parquet --source-id CESM2-WACCM
 uv run scripts/check_esgf.py --scan $R/scan --out $R/esgf --compare-only   # offline re-run
 ```
 
@@ -526,4 +544,5 @@ uv run scripts/build_catalog.py --manifest manifests/catalogs.yaml --product era
   checked on the mounted store, 2026-11-10).
 - Quarantine: `/proj/cmip6/tmp/quarantine` (same filesystem as the data;
   create once before the first repair move). Staging: `/proj/cmip6/tmp/staging`.
-- ESGF `--index-url`.
+- ESGF `--index-url`: ORNL bridge tested from a laptop 2026-11-30 (section 4);
+  confirm outbound access from hydra.

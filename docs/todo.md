@@ -221,7 +221,9 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   or versions (second source for the version map; were the empties ever
   non-empty?).
 - [ ] Julian-calendar datasets (3,728 files): confirm their gaps are real.
-- [ ] Confirm the ESGF `--index-url` (runbook placeholder).
+- [ ] Confirm the ESGF `--index-url` from hydra. ORNL bridge
+  `https://esgf-node.ornl.gov/esgf-1-5-bridge` works from a laptop
+  (2026-11-30, runbook 4).
 - [x] Problem register run (2026-11-30, job 439584; `audit-findings.md`
   "Problem register"). 124 of 129 empty-file datasets are all empty.
 - [x] All-empty dirs are refilled from the latest ESGF version in place

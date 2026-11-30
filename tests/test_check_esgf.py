@@ -277,3 +277,34 @@ def test_numeric_missing_local(numeric_compare):
         ("u.nc", "v20190101", TS),
         ("e3.nc", "v20200101", EMP),
     }
+
+
+def test_issues_filter(messy_scan, messy_store, fake_esgf, tmp_path):
+    import os
+
+    d = os.path.dirname(messy_store.rel("empty"))
+    pl.DataFrame(
+        {"issue_class": ["broken", "not_nc"], "dir": [d, "x/y"]}
+    ).write_parquet(tmp_path / "issues.parquet")
+    out = tmp_path / "esgf"
+    check_esgf.main(
+        [
+            "--scan",
+            str(messy_scan),
+            "--out",
+            str(out),
+            "--index-url",
+            ESGF_URL,
+            "--issues",
+            str(tmp_path / "issues.parquet"),
+            "--min-interval",
+            "0",
+        ],
+        fetcher=fake_esgf,
+    )
+    q = pl.read_parquet(out / "esgf_queried.parquet")
+    assert q.height == 1
+    df = pl.read_parquet(out / "esgf_compare.parquet")
+    inside = df.filter(pl.col("rel_path").str.starts_with(d + "/"))
+    assert "not_queried" not in set(inside["esgf_status"])
+    assert set(df.filter(source_id="GFDL-ESM4")["esgf_status"]) == {"not_queried"}

@@ -11,13 +11,18 @@ every response in --out/esgf_cache.parquet, and writes to --out:
     esgf_version_map.parquet   numeric version dirs (gn/1/) -> ESGF version
 
 --index-url has no default on purpose: confirm the search endpoint (the ESGF
-1.5 bridge or an index node) before running. Re-runs reuse the cache, so only
-new datasets hit the network; --refresh re-queries everything.
+1.5 bridge or an index node; ORNL bridge tested 2026-11-30) before running.
+Re-runs reuse the cache, so only new datasets hit the network; --refresh
+re-queries everything.
 
 Examples:
     # pilot: one source_id
     uv run scripts/check_esgf.py --scan scan/ --out esgf/ \
-        --index-url https://<index-node>/esg-search/search --source-id CESM2
+        --index-url https://esgf-node.ornl.gov/esgf-1-5-bridge --source-id CESM2
+
+    # only datasets with broken or missing files (from cmip6_issues.py)
+    uv run scripts/check_esgf.py --scan scan/ --out esgf/ --index-url <URL> \
+        --issues repair0/issues.parquet --source-id CESM2-WACCM
 
     # recompute the comparison from cached results only (no network)
     uv run scripts/check_esgf.py --scan scan/ --out esgf/ --compare-only
@@ -50,6 +55,15 @@ def main(argv: list[str] | None = None, fetcher: Fetcher | None = None) -> int:
     ap.add_argument("--source-id", action="append", help="only these (repeatable)")
     ap.add_argument("--limit-datasets", type=int, help="query at most N datasets")
     ap.add_argument(
+        "--issues",
+        help="issues.parquet (cmip6_issues.py): query only datasets with issues",
+    )
+    ap.add_argument(
+        "--issue-class",
+        action="append",
+        help="with --issues: classes to keep (repeatable; default broken, missing)",
+    )
+    ap.add_argument(
         "--min-interval", type=float, default=1.0, help="seconds between requests"
     )
     ap.add_argument("--refresh", action="store_true", help="ignore cached responses")
@@ -65,7 +79,21 @@ def main(argv: list[str] | None = None, fetcher: Fetcher | None = None) -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    todo = local_datasets(holdings)
+    if args.issues:
+        classes = args.issue_class or ["broken", "missing"]
+        dirs = (
+            pl.read_parquet(args.issues)
+            .filter(pl.col("issue_class").is_in(classes))
+            .get_column("dir")
+            .unique()
+        )
+        todo = local_datasets(
+            holdings.filter(
+                pl.col("rel_path").str.replace(r"/[^/]*$", "").is_in(dirs.implode())
+            )
+        )
+    else:
+        todo = local_datasets(holdings)
     if args.source_id:
         todo = todo.filter(pl.col("source_id").is_in(args.source_id))
     if args.limit_datasets:
@@ -83,8 +111,13 @@ def main(argv: list[str] | None = None, fetcher: Fetcher | None = None) -> int:
         ) as cf:
 
             def progress(i: int, facets: dict) -> None:
-                if i % 100 == 0:
-                    print(f"[{i}/{todo.height}] live={cf.n_live}", file=sys.stderr)
+                if i % 10 == 0:
+                    print(
+                        f"[{i}/{todo.height}] live={cf.n_live} "
+                        f"{time.monotonic() - t0:.0f}s",
+                        file=sys.stderr,
+                        flush=True,
+                    )
 
             ds, fs, errs = query_datasets(
                 cf, args.index_url, todo.iter_rows(named=True), progress
