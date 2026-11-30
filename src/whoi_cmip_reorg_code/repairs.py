@@ -19,6 +19,8 @@ Rules:
   the version's other files come in as ``missing_local``, and empties whose
   name is not in it are ``quarantine`` only (``empty_not_in_latest``).
 - ESGF file missing from a version we hold: ``redownload``.
+- Files and gaps in datasets that were not queried (``not_queried``, e.g. a
+  pilot run on one source_id) get no actions at all.
 - ``report_only`` per dataset: ``retracted``, ``superseded``,
   ``dataset_not_on_esgf``; per file: ``attr_mismatch``; per issue: time
   ``gap``/``overlap``/``duplicate`` from ``find_gaps``.
@@ -83,6 +85,12 @@ def plan(
         "institution_id",
         "retracted",
     ).rename({"retracted": "esgf_file_retracted"})
+    # only what was queried: a pilot run leaves the rest of the store alone
+    esgf_compare = esgf_compare.filter(pl.col("esgf_status") != "not_queried")
+    if gap_issues is not None:
+        gap_issues = gap_issues.join(
+            esgf_compare.select(QUERY_FACETS).unique(), on=QUERY_FACETS, how="semi"
+        )
     f = esgf_compare.join(
         drs_cols, on=[*QUERY_FACETS, "esgf_version", "name"], how="left"
     )

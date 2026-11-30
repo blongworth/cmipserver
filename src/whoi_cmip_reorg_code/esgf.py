@@ -376,11 +376,14 @@ def _local_dir() -> pl.Expr:
     )
 
 
-VERSION_MAP_STATUSES = ("single", "mixed", "none", "all_empty")
+VERSION_MAP_STATUSES = ("single", "mixed", "none", "all_empty", "not_queried")
 
 
 def _version_map(
-    local: pl.DataFrame, ef: pl.DataFrame, latest: pl.DataFrame
+    local: pl.DataFrame,
+    ef: pl.DataFrame,
+    latest: pl.DataFrame,
+    queried: pl.DataFrame,
 ) -> pl.DataFrame:
     """One row per local numeric version dir: which ESGF version its files are.
 
@@ -390,7 +393,8 @@ def _version_map(
     (files from more than one version, e.g. overlapping time chunks), ``none``
     (no file matches), ``all_empty`` (every file is 0 bytes, so nothing can
     match: the dir is a placeholder for the dataset and maps to the latest
-    ESGF version, null if the dataset is not on ESGF).
+    ESGF version, null if the dataset is not on ESGF), ``not_queried`` (the
+    dataset was not queried, e.g. a pilot run: no mapping).
     """
     num = local.filter(
         pl.col("local_dir").is_not_null() & pl.col("match_version").is_null()
@@ -421,12 +425,17 @@ def _version_map(
         .join(
             latest.select(*QUERY_FACETS, "latest_version"), on=QUERY_FACETS, how="left"
         )
+        .join(queried, on=QUERY_FACETS, how="left")
         .with_columns(
             pl.col("n_mapped", "n_any_match").fill_null(0),
-            mapped_version=pl.when(all_empty)
+            mapped_version=pl.when(pl.col("_q").is_null())
+            .then(pl.lit(None, pl.String))
+            .when(all_empty)
             .then(pl.col("latest_version"))
             .otherwise(pl.col("mapped_version")),
-            status=pl.when(all_empty)
+            status=pl.when(pl.col("_q").is_null())
+            .then(pl.lit("not_queried"))
+            .when(all_empty)
             .then(pl.lit("all_empty"))
             .when(pl.col("mapped_version").is_null())
             .then(pl.lit("none"))
@@ -513,7 +522,13 @@ def compare(
         pl.col("checksum_type").alias("esgf_checksum_type"),
         pl.col("url").alias("esgf_url"),
     )
-    vmap = _version_map(local, ef, latest)
+    queried = (
+        (local.select(QUERY_FACETS).unique() if queried is None else queried)
+        .select(QUERY_FACETS)
+        .unique()
+        .with_columns(_q=pl.lit(True))
+    )
+    vmap = _version_map(local, ef, latest, queried)
     local = local.join(
         vmap.select(
             "local_dir",
@@ -550,12 +565,6 @@ def compare(
         .unique("path", keep="first", maintain_order=True)
         .select("path", *ef.columns[len(QUERY_FACETS) :])
         .drop("name")
-    )
-    queried = (
-        (local.select(QUERY_FACETS).unique() if queried is None else queried)
-        .select(QUERY_FACETS)
-        .unique()
-        .with_columns(_q=pl.lit(True))
     )
     best = (
         local.join(cand, on="path", how="left")

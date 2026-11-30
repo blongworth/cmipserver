@@ -130,7 +130,9 @@ Renaming `1/` to `vYYYYMMDD` is a separate, later `reorg` decision.
   matching file is in that version), `mixed` (files from more than one
   version, the likely cause of overlaps), `none` (nothing matches),
   `all_empty` (only 0-byte files: a placeholder dir, mapped to the latest
-  ESGF version).
+  ESGF version), `not_queried` (outside this run, e.g. a pilot).
+- `plan_repairs` acts only on queried datasets: files and gaps elsewhere get
+  no actions, so a pilot manifest covers the pilot only.
 - Missing files (`esgf_missing_local`) are found for `single` and
   `all_empty` dirs only, and go into the same `1/` dir (`local_dir`). An
   `all_empty` dir is refilled from the latest version: same-named empties are

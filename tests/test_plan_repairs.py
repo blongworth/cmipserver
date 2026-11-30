@@ -1,6 +1,7 @@
 import polars as pl
-from conftest import EMP, HUS, TAS, TS, esgf_frames
+from conftest import EMP, HUS, TAS, TS, esgf_frames, numeric_holdings
 
+from whoi_cmip_reorg_code.esgf import QUERY_FACETS, compare
 from whoi_cmip_reorg_code.manifest import RepairManifest, load
 from whoi_cmip_reorg_code.repairs import plan
 
@@ -134,4 +135,54 @@ def test_numeric_dir_repaired_in_place(numeric_compare):
     z = [a for a in actions if a.local_path == f"/store/{HUS}/z.nc"]
     assert [(a.action, a.reason) for a in z] == [
         ("report_only", "version_unknown:size_mismatch")
+    ]
+
+
+def test_pilot_leaves_unqueried_alone():
+    # only tas queried: the tauu placeholder dir is not_queried, no actions
+    holdings = numeric_holdings(
+        [
+            (TAS, "tas", "1", "a.nc", 10),
+            (TAS, "tas", "1", "b.nc", 0),
+            (EMP, "tauu", "1", "e1.nc", 0),
+        ]
+    )
+    ds, fs = esgf_frames(
+        [("tas", "v20190101", True, [("a.nc", 10, "a"), ("b.nc", 20, "b1")])]
+    )
+    queried = holdings.filter(variable_id="tas").select(QUERY_FACETS).unique().collect()
+    local, missing, vmap = compare(holdings, ds.unique(), fs, queried)
+    st = dict(zip(vmap["local_dir"], vmap["status"]))
+    assert st == {TAS: "single", EMP: "not_queried"}
+    assert vmap.filter(local_dir=EMP)["mapped_version"][0] is None
+    ncinfo = pl.DataFrame(
+        {
+            "path": local["path"],
+            "nc_status": ["empty" if s == 0 else "ok" for s in local["size_bytes"]],
+            "nc_error": [None] * local.height,
+            "attr_mismatch_detail": [None] * local.height,
+        },
+        schema_overrides={"nc_error": pl.String, "attr_mismatch_detail": pl.String},
+    )
+    gaps = pl.DataFrame(
+        {
+            "dir": [EMP],
+            "kind": ["gap"],
+            "source_id": ["S"],
+            "experiment_id": ["historical"],
+            "member_id": ["r1i1p1f1"],
+            "table_id": ["Amon"],
+            "variable_id": ["tauu"],
+            "grid_label": ["gn"],
+            "prev_name": ["e0.nc"],
+            "next_name": ["e1.nc"],
+            "prev_end": ["2000-01"],
+            "next_start": ["2001-01"],
+            "expected_start": ["2000-02"],
+        }
+    )
+    actions = plan(local, fs, missing, ncinfo=ncinfo, gap_issues=gaps)
+    assert all("tauu" not in (a.dataset_id or "") for a in actions)
+    assert [a.drs_rel_path for a in actions if a.action == "redownload"] == [
+        f"{TAS}/b.nc"
     ]
