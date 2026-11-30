@@ -171,6 +171,31 @@ uv run scripts/download_esgf.py --repairs manifests/repairs/<date>.yaml \
 uv run scripts/download_esgf.py ... --execute
 ```
 
+**Globus transfers (deferred 2026-11-30; not built).** The current repair
+runs use HTTPS (`download_esgf.py`) only; Globus is a later addition.
+VAST has a Globus endpoint, so large batches (EC-Earth3-CC's 14,378
+files) can come over Globus instead of HTTPS, from source nodes that have a
+Globus collection (`data_node` in `esgf_files.parquet` shows where each
+file sits). Rules:
+
+- Transfer into staging only, at `/proj/cmip6/tmp/staging/<drs_rel_path>`,
+  never into the data tree. Quarantine, install and rollback stay with
+  `plan_moves.py repairs --verify` and `apply_moves.py` (section 7).
+- Keep the sha256 check against the ESGF checksum (`--verify`). The Globus
+  integrity check compares source and destination copies only.
+- Sign-in is interactive. No Globus tokens or client secrets in files, logs
+  or the repo.
+- HTTPS (`download_esgf.py`) stays the fallback: files with no Globus source,
+  and small batches such as a pilot.
+
+Before the first transfer, check that your Globus identity can write to
+`/proj/cmip6/tmp/staging`, and that staging is on the same filesystem as
+the data tree, so installs stay link + unlink.
+
+Code needed: `esgf.file_records` keeps the `globus:` URL as well as the HTTPS
+one, and `download_esgf.py` writes one `globus transfer --batch` file per
+source collection from the repair manifest, plus an HTTPS list for the rest.
+
 ## 7. Moves (written approval required)
 
 ```bash

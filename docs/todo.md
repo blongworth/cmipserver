@@ -234,6 +234,12 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   datasets, a 0.1% random sample.
 - [ ] `plan_repairs.py` → review → `download_esgf.py` to staging (Slurm for
   EC-Earth3-CC).
+- [ ] Later (deferred 2026-11-30; repairs use HTTPS for now): Globus
+  downloads into staging (runbook 6, "Globus transfers"): keep
+  the `globus:` URL in `esgf.file_records`, add a batch-file output to
+  `download_esgf.py`, and check write access to `/proj/cmip6/tmp/staging`
+  on the VAST endpoint. Decide Globus or HTTPS per batch from the
+  `redownload` total by `data_node`.
 - [ ] Apply, additive first (written approval per manifest, `--limit 2`
   first): missing files into `single` dirs (incl. SAM0 `tasmax` 9, GISS
   lig127k 3000-3099 if on ESGF); then empties replaced in place
