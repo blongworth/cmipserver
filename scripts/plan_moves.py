@@ -17,6 +17,11 @@ Examples:
         --staging-root /proj/cmip6/tmp/staging --store-root /proj/cmip6/data \
         --out manifests/moves/2026-11-20-20crv3.yaml
 
+    # relocate whole subtrees out of the CMIP6 tree (native CESM output)
+    uv run scripts/plan_moves.py relocate --scan scan/ \
+        --prefix CMIP/NCAR/LENS --prefix CMIP/NCAR/CESM_HR --prefix CMIP/NCAR/CESM2-LE \
+        --dst-root /proj/cmip6/data/cesm --out manifests/moves/2026-12-01-cesm.yaml
+
     # reorganization: non-DRS files into the DRS layout
     uv run scripts/plan_moves.py reorg --scan scan/ --ncinfo ncinfo/ \
         --drs-root /proj/cmip6/data/cmip6 --out manifests/moves/2026-12-01-reorg.yaml
@@ -39,7 +44,12 @@ from whoi_cmip_reorg_code.manifest import (
     dump,
     load,
 )
-from whoi_cmip_reorg_code.moves import plan_install_moves, plan_reorg, plan_repair_moves
+from whoi_cmip_reorg_code.moves import (
+    plan_install_moves,
+    plan_relocate,
+    plan_reorg,
+    plan_repair_moves,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,7 +72,16 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--fetch", required=True, help="fetch manifest (plan_product.py)")
     i.add_argument("--staging-root", required=True)
     i.add_argument("--store-root", required=True)
-    for p in (r, g, i):
+    x = sub.add_parser("relocate")
+    x.add_argument("--scan", required=True, help="scan of the tree moved from")
+    x.add_argument(
+        "--prefix",
+        action="append",
+        required=True,
+        help="subtree, relative to the scan root (repeatable)",
+    )
+    x.add_argument("--dst-root", required=True, help="new parent dir")
+    for p in (r, g, i, x):
         p.add_argument("--out", required=True)
     args = ap.parse_args(argv)
 
@@ -82,6 +101,10 @@ def main(argv: list[str] | None = None) -> int:
         fetch = load(args.fetch, FetchManifest)
         moves, report = plan_install_moves(fetch, args.staging_root, args.store_root)
         desc = f"Install {fetch.product} from {args.fetch} (staged downloads)"
+    elif args.cmd == "relocate":
+        holdings = pl.read_parquet(sorted(Path(args.scan).glob("holdings_*.parquet")))
+        moves, report = plan_relocate(holdings, args.prefix, args.dst_root)
+        desc = f"Relocate {', '.join(args.prefix)} to {args.dst_root}"
     else:
         holdings = pl.read_parquet(sorted(Path(args.scan).glob("holdings_*.parquet")))
         nci = None

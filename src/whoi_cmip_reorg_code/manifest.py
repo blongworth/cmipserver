@@ -135,7 +135,7 @@ class RepairManifest(_Strict):
 
 # --- moves -------------------------------------------------------------------
 
-MoveKind = Literal["quarantine", "install", "reorg"]
+MoveKind = Literal["quarantine", "install", "reorg", "relocate"]
 
 
 def _check_abs(p: str) -> str:

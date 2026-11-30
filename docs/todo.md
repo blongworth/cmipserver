@@ -217,17 +217,18 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
 `plan_repairs` in-place paths and `version_unknown` reports,
 `scripts/cmip6_issues.py`).
 
-- [ ] **Problem register on HPC**: `cmip6_issues.py` on the L4 scan, ncinfo
-  and gaps; record counts (incl. `gap_hidden`, `suspect` bulk-event files,
-  readable copies of empties, the 31,041 non-`.nc` files) in
-  `audit-findings.md`.
 - [ ] Check whether `/proj/cmip6/tmp/cmip6/nc-file-list.txt` records sizes
   or versions (second source for the version map; were the empties ever
   non-empty?).
 - [ ] Julian-calendar datasets (3,728 files): confirm their gaps are real.
 - [ ] Confirm the ESGF `--index-url` (runbook placeholder).
-- [ ] `check_esgf.py` pilot `--source-id KACE-1-0-G`, then `CAS-ESM2-0`,
-  `SAM0-UNICON`, `CESM2-WACCM`, `EC-Earth3-CC`, the gap/overlap source_ids,
+- [x] Problem register run (2026-11-30, job 439584; `audit-findings.md`
+  "Problem register"). 124 of 129 empty-file datasets are all empty.
+- [x] All-empty dirs are refilled from the latest ESGF version in place
+  (`all_empty` map status; 2026-11-30).
+- [ ] Deep-read and checksum the 169 `suspect` files (148 KACE-1-0-G).
+- [ ] `check_esgf.py` pilot `--source-id CESM2-WACCM`, then `CAS-ESM2-0`
+  (bare-date dirs), `SAM0-UNICON`, `EC-Earth3-CC`, the gap/overlap source_ids,
   then the whole store (version map for every `1/` dir).
 - [ ] Checksums on a candidate set: bulk-event files, overlap and gap
   datasets, a 0.1% random sample.
@@ -235,12 +236,18 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   EC-Earth3-CC).
 - [ ] Apply, additive first (written approval per manifest, `--limit 2`
   first): missing files into `single` dirs (incl. SAM0 `tasmax` 9, GISS
-  lig127k 3000-3099 if on ESGF); then empties replaced in place (KACE,
-  CESM2-WACCM, CAS-ESM2-0, SAM0, EC-Earth3-CC). `check_nc` on touched dirs,
+  lig127k 3000-3099 if on ESGF); then empties replaced in place
+  (CESM2-WACCM, CAS-ESM2-0, SAM0, EC-Earth3-CC; KACE after its label
+  decision). `check_nc` on touched dirs,
   rebuild, check and promote `whoi_cmip6`.
+- [ ] **Move native CESM out of `cmip6/`** (decision 2026-11-30; runbook
+  7c): confirm the destination name (proposed `/proj/cmip6/data/cesm`),
+  check the prefixes against the scan, plan with `plan_moves.py relocate`,
+  approve, apply; `rmdir` the old dirs, rescan, rebuild `whoi_cmip6`;
+  decide whether to list it on Other holdings.
 - [ ] Then decide: `mixed` dirs' files not in the latest version
   (quarantine), upstream gaps (list on site), KACE/SAM0 labels, SAM0
-  underscore names, native CESM, stray `logs/`/`runs/` dirs, version dir
+  underscore names, stray `logs/`/`runs/` dirs, version dir
   renames.
 
 ## Cleanup proposals (need approval; nothing done)

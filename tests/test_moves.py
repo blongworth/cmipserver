@@ -425,3 +425,82 @@ def test_reused_inode_is_not_taken_as_moved_file(tree, tmp_path, monkeypatch):
     assert any("not the moved file" in x for x in p.problems)
     assert not rollback(log).unmoves
     assert dst.read_bytes() == b"other"
+
+
+def test_relocate_native_tree(tmp_path):
+    from whoi_cmip_reorg_code.moves import plan_relocate
+    from whoi_cmip_reorg_code.scan import scan
+
+    root = tmp_path / "data" / "cmip6"
+    lens = root / "CMIP" / "NCAR" / "LENS" / "diatChl"
+    lens.mkdir(parents=True)
+    (
+        lens / "b.e11.B20TRC5CNBDRD.f09_g16.001.pop.h.diatChl.192001-200512.nc"
+    ).write_bytes(b"x" * 10)
+    (lens / ".md5_results").write_text("md5\n")
+    # a tree with a real CMIP6 file in it must not move
+    mixed = root / "CMIP" / "NCAR" / "CESM2"
+    good = (
+        mixed / "historical/r1i1p1f1/Amon/tas/gn/v20190308"
+        "/tas_Amon_CESM2_historical_r1i1p1f1_gn_185001-201412.nc"
+    )
+    good.parent.mkdir(parents=True)
+    good.write_bytes(b"y")
+    (mixed / "native.nc").write_bytes(b"z")
+    scan(root, tmp_path / "scan")
+    holdings = pl.read_parquet(sorted((tmp_path / "scan").glob("holdings_*.parquet")))
+
+    dst_root = tmp_path / "data" / "cesm"
+    moves, report = plan_relocate(
+        holdings,
+        ["CMIP/NCAR/LENS", "CMIP/NCAR/CESM2/", "CMIP/NCAR/NONE"],
+        str(dst_root),
+    )
+    st = dict(report.group_by("status").len().iter_rows())
+    assert st == {"planned": 2, "prefix_has_cmip6": 2, "empty_prefix": 1}
+    assert {Path(m.dst).relative_to(dst_root).as_posix() for m in moves} == {
+        "LENS/diatChl/.md5_results",
+        "LENS/diatChl/b.e11.B20TRC5CNBDRD.f09_g16.001.pop.h.diatChl.192001-200512.nc",
+    }
+    assert {m.kind for m in moves} == {"relocate"}
+
+    before = tree_state(tmp_path / "data")
+    log = MoveLog(tmp_path / "moves.jsonl")
+    apply(manifest([(m.src, m.dst) for m in moves]), log, execute=True)
+    assert (dst_root / "LENS" / "diatChl" / ".md5_results").read_text() == "md5\n"
+    assert not any(lens.iterdir())  # emptied; dirs are left for a later rmdir
+    assert good.exists()
+    rollback(log, execute=True)
+    assert {
+        k: v for k, v in tree_state(tmp_path / "data").items() if v[0] == "file"
+    } == {k: v for k, v in before.items() if v[0] == "file"}
+
+
+def test_repair_moves_quarantine_only(tree, tmp_path):
+    from whoi_cmip_reorg_code.manifest import RepairAction, RepairManifest
+    from whoi_cmip_reorg_code.moves import plan_repair_moves
+
+    f = tree / "a" / "f2.nc"
+    rep = RepairManifest(
+        created=datetime.now(UTC),
+        created_by="test",
+        inputs={},
+        actions=[
+            RepairAction(
+                action="quarantine", reason="empty_not_in_latest", local_path=str(f)
+            ),
+            RepairAction(
+                action="quarantine",
+                reason="empty_not_in_latest",
+                local_path=str(tree / "a" / "gone.nc"),
+            ),
+        ],
+    )
+    quar = tmp_path / "quarantine"
+    moves, report = plan_repair_moves(
+        rep, str(tmp_path / "staging"), str(quar), str(tree), str(tree)
+    )
+    assert [(m.src, m.dst, m.kind) for m in moves] == [
+        (str(f), str(quar / "a" / "f2.nc"), "quarantine")
+    ]
+    assert sorted(report["status"]) == ["missing_src", "planned"]

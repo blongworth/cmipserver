@@ -1,7 +1,7 @@
 import check_esgf
 import polars as pl
 import pytest
-from conftest import ESGF_URL, HUS, PR, TAS, TS, FakeIndex, esgf_docs
+from conftest import EMP, ESGF_URL, HUS, PR, TAS, TS, FakeIndex, esgf_docs
 
 from whoi_cmip_reorg_code.esgf import (
     CachedFetcher,
@@ -231,7 +231,9 @@ def test_compare_size_match_preferred_over_latest():
 def test_numeric_version_map(numeric_compare):
     _, _, vmap = numeric_compare
     m = {r["local_dir"]: r for r in vmap.iter_rows(named=True)}
-    assert set(m) == {TAS, PR, HUS}  # bare dates and vYYYYMMDD are not mapped
+    assert set(m) == {TAS, PR, HUS, EMP}  # bare dates, vYYYYMMDD are not mapped
+    # only empty files: mapped to the latest version
+    assert (m[EMP]["status"], m[EMP]["mapped_version"]) == ("all_empty", "v20200101")
     assert (m[TAS]["status"], m[TAS]["mapped_version"]) == ("single", "v20190101")
     assert (m[TAS]["n_files"], m[TAS]["n_any_match"]) == (2, 1)
     assert m[PR]["status"] == "mixed"
@@ -256,6 +258,12 @@ def test_numeric_compare_statuses(numeric_compare):
     assert r["z.nc"]["esgf_status"] == "size_mismatch"
     assert r["x.nc"]["superseded"] is False  # mixed dir: version unknown
     assert (r["t.nc"]["esgf_status"], r["t.nc"]["local_dir"]) == ("match", TS)
+    # placeholders match the latest version only, never the older one
+    assert (r["e1.nc"]["esgf_version"], r["e1.nc"]["version_known"]) == (
+        "v20200101",
+        True,
+    )
+    assert r["e2.nc"]["esgf_version"] is None
 
 
 def test_numeric_missing_local(numeric_compare):
@@ -264,4 +272,8 @@ def test_numeric_missing_local(numeric_compare):
         (x["name"], x["version"], x["local_dir"]) for x in missing.iter_rows(named=True)
     }
     # single-map dir and bare-date dir get missing files; mixed/none do not
-    assert got == {("c.nc", "v20190101", TAS), ("u.nc", "v20190101", TS)}
+    assert got == {
+        ("c.nc", "v20190101", TAS),
+        ("u.nc", "v20190101", TS),
+        ("e3.nc", "v20200101", EMP),
+    }

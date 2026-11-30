@@ -105,3 +105,23 @@ def test_shard_partition():
     df = pl.DataFrame({"x": range(10)})
     parts = [shard(df, i, 3)["x"].to_list() for i in range(3)]
     assert sorted(x for p in parts for x in p) == list(range(10))
+
+
+def test_select_adds_suspects(messy_store, messy_scan):
+    from whoi_cmip_reorg_code.checksums import select_candidates
+
+    issues = pl.LazyFrame(
+        {
+            "issue_class": ["suspect", "broken"],
+            "reason": ["bulk_event_mtime", "nc_empty"],
+            "rel_path": [messy_store.rel("good_1"), messy_store.rel("empty")],
+        }
+    )
+    c = select_candidates(
+        pl.scan_parquet(messy_scan / "holdings_all.parquet"),
+        sample_per_source=0,
+        issues=issues,
+    )
+    assert c.select("rel_path", "reason").rows() == [
+        (messy_store.rel("good_1"), "suspect:bulk_event_mtime")
+    ]

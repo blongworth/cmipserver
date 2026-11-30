@@ -106,8 +106,9 @@ re-run with `--core manifests/core.yaml` (offline, from the existing scan).
 
 One table of every CMIP6 problem (broken, missing, duplicated, mislabeled,
 nonstandard names, misplaced, non-`.nc`, suspect bulk-event files), from the
-scan, ncinfo and gap outputs. Gaps hidden by empty files show as
-`gap_hidden`; a broken file with a readable same-named copy elsewhere names
+scan, ncinfo and gap outputs. A hole between readable files that a broken
+file was filling shows as `gap_hidden` (a wholly empty dataset, or empties at
+either end of one, does not); a broken file with a readable same-named copy elsewhere names
 it in `detail`.
 
 ```bash
@@ -127,15 +128,22 @@ Renaming `1/` to `vYYYYMMDD` is a separate, later `reorg` decision.
 - `esgf_version_map.parquet`: one row per numeric dir with the ESGF version
   most of its files match (`mapped_version`) and `status`: `single` (every
   matching file is in that version), `mixed` (files from more than one
-  version, the likely cause of overlaps), `none` (nothing matches).
-- Missing files (`esgf_missing_local`) are found for `single` dirs only, and
-  go into the same `1/` dir (`local_dir`).
+  version, the likely cause of overlaps), `none` (nothing matches),
+  `all_empty` (only 0-byte files: a placeholder dir, mapped to the latest
+  ESGF version).
+- Missing files (`esgf_missing_local`) are found for `single` and
+  `all_empty` dirs only, and go into the same `1/` dir (`local_dir`). An
+  `all_empty` dir is refilled from the latest version: same-named empties are
+  re-downloaded, the rest of the version comes in as `missing_local`, and
+  empties not in it are quarantined (`empty_not_in_latest`).
 - A numeric-dir file that reads ok but differs in size or checksum from a
   version its dir doesn't map to alone is `report_only`
   (`version_unknown:...`), never re-downloaded. Empty and damaged files are
   re-downloaded from the dir's mapped version, else the latest.
-- Pilot one small `--source-id` first (e.g. `KACE-1-0-G`) and check the
-  `drs_rel_path` of each `redownload` ends in `/1/<name>`.
+- Pilot one small `--source-id` first (`CESM2-WACCM`: 3 empty files in
+  numeric dirs) and check the `drs_rel_path` of each `redownload` ends in
+  `/1/<name>`. Not `KACE-1-0-G`: its empties are `day` files in `Amon`
+  dirs, and repairing them in place would keep the wrong label.
 
 ```bash
 uv run scripts/check_esgf.py --scan $R/scan --out $R/esgf --index-url <URL> --source-id CESM2
@@ -146,7 +154,8 @@ uv run scripts/check_esgf.py --scan $R/scan --out $R/esgf --compare-only   # off
 
 ```bash
 uv run scripts/verify_checksums.py select --scan $R/scan --ncinfo $R/ncinfo \
-    --esgf $R/esgf/esgf_compare.parquet --out $R/checksums/candidates.parquet
+    --esgf $R/esgf/esgf_compare.parquet --issues <repair0>/issues.parquet \
+    --out $R/checksums/candidates.parquet     # --issues adds the suspect files
 ```
 
 Then `slurm/verify_checksums.sbatch` (see its header).
@@ -202,6 +211,34 @@ uv run scripts/apply_moves.py ... --execute --limit 2
 ```
 
 Rescan after the moves so `--ncinfo` and the catalog match the final paths.
+
+## 7c. Relocate non-CMIP6 trees out of `cmip6/` (written approval required)
+
+Moves whole subtrees (every file and symlink, same relative layout) to a new
+root next to `data/cmip6`. A subtree that holds any valid CMIP6 file
+(`drs_status` ok) is refused whole (`prefix_has_cmip6`). First use: native
+CESM output (decision 2026-11-30). Check the prefixes first: every
+`bad_filename` dir under `CMIP/NCAR` should be one of them.
+
+```bash
+S=runs/2026-11-12_L4/scan; D=$(date +%F)
+uv run python -c "
+import polars as pl
+h = pl.scan_parquet('$S/holdings_*.parquet').filter(pl.col('rel_path').str.starts_with('CMIP/NCAR/'))
+print(h.with_columns(top=pl.col('rel_path').str.split('/').list.slice(0, 3).list.join('/'))
+      .group_by('top', 'drs_status').len().sort('top').collect())"
+uv run scripts/plan_moves.py relocate --scan $S \
+    --prefix CMIP/NCAR/LENS --prefix CMIP/NCAR/CESM_HR --prefix CMIP/NCAR/CESM2-LE \
+    --dst-root /proj/cmip6/data/cesm --out manifests/moves/$D-cesm.yaml
+# review the .parquet report (all planned); Brett sets approved_by / approved_on
+uv run scripts/apply_moves.py --manifest manifests/moves/$D-cesm.yaml --log runs/${D}_cesm/moves.jsonl
+uv run scripts/apply_moves.py ... --execute --limit 2     # then the rest
+```
+
+Afterwards: `rmdir` the emptied source dirs (deepest first; refuses if not
+empty), rescan the CMIP6 tree, rebuild `whoi_cmip6` (its invalid list loses
+the moved `bad_filename` rows; datasets unchanged), and add the new tree to
+`site/holdings.qmd` (a `listed:` entry) if it is offered to users.
 
 ## 8. Catalog
 

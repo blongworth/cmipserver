@@ -9,6 +9,11 @@ reported as unmappable. Corrupt files are left for the repair path.
 -> ``<quarantine_root>/<path relative to store_root>``, then the staged file
 -> ``<drs_root>/<drs_rel_path>``.
 
+``plan_relocate``: whole subtrees of a scanned root (e.g. native CESM output
+under ``CMIP/NCAR/LENS``) -> ``<dst_root>/<last part of prefix>/...``,
+every file and symlink kept at the same relative path. A prefix holding any
+valid CMIP6 file (``drs_status`` ok) is refused whole, so no tree is split.
+
 ``plan_install_moves``: each staged file of a product fetch manifest
 ``<staging_root>/<rel_path>`` -> ``<store_root>/<rel_path>``. An existing
 destination is a collision: reported, never planned (replacement is a
@@ -116,46 +121,65 @@ def plan_repair_moves(
 ) -> tuple[list[Move], pl.DataFrame]:
     """Quarantine + install moves for staged redownloads.
 
+    A ``quarantine`` action with no ``redownload`` for the same file is a
+    quarantine move on its own.
+
     Report statuses: planned / not_staged / staged_checksum_mismatch /
-    dst_occupied / original_outside_store.
+    dst_occupied / original_outside_store / missing_src.
     """
     staging, quarantine = Path(staging_root), Path(quarantine_root)
     store, drs = Path(store_root), Path(drs_root)
     moves: list[Move] = []
     rows = []
     seen: set[str] = set()
+
+    def report(status, src, dst):
+        rows.append({"src": src, "dst": dst, "status": status})
+
+    paired = {a.local_path for a in repairs.actions if a.action == "redownload"}
     for a in repairs.actions:
+        # quarantine with no replacement (e.g. an empty placeholder whose name
+        # is not in the ESGF version being installed)
+        if a.action == "quarantine" and a.local_path not in paired:
+            if not os.path.lexists(a.local_path):
+                report("missing_src", a.local_path, None)
+            elif not Path(a.local_path).is_relative_to(store):
+                report("original_outside_store", a.local_path, None)
+            else:
+                q = str(quarantine / Path(a.local_path).relative_to(store))
+                moves.append(
+                    Move(src=a.local_path, dst=q, kind="quarantine", note=a.reason)
+                )
+                report("planned", a.local_path, q)
+            continue
         if a.action != "redownload" or a.drs_rel_path in seen:
             continue
         seen.add(a.drs_rel_path)
         staged = staging / a.drs_rel_path
         final = drs / a.drs_rel_path
 
-        def report(status, src=str(staged), dst=str(final)):
-            rows.append({"src": src, "dst": dst, "status": status})
-
         if not staged.exists():
-            report("not_staged")
+            report("not_staged", str(staged), str(final))
             continue
         if verify and sha256_file(staged) != (a.checksum or "").lower():
-            report("staged_checksum_mismatch")
+            report("staged_checksum_mismatch", str(staged), str(final))
             continue
         orig = a.local_path if a.local_path and os.path.lexists(a.local_path) else None
         if orig is not None and Path(orig).is_relative_to(store):
             q = quarantine / Path(orig).relative_to(store)
         elif orig is not None:
-            report("original_outside_store", src=orig, dst=None)
+            report("original_outside_store", orig, None)
             continue
         if os.path.lexists(final) and str(final) != orig:
-            report("dst_occupied")
+            report("dst_occupied", str(staged), str(final))
             continue
         if orig is not None:
             moves.append(Move(src=orig, dst=str(q), kind="quarantine", note=a.reason))
-            report("planned", src=orig, dst=str(q))
+            report("planned", orig, str(q))
         moves.append(
             Move(src=str(staged), dst=str(final), kind="install", note=a.reason)
         )
-        report("planned")
+        report("planned", str(staged), str(final))
     return moves, pl.DataFrame(rows, schema=REPORT_SCHEMA)
 
 
@@ -195,3 +219,39 @@ def plan_install_moves(
             )
         rows.append({"src": str(staged), "dst": str(final), "status": status})
     return moves, pl.DataFrame(rows, schema=REPORT_SCHEMA)
+
+
+def plan_relocate(
+    holdings: pl.DataFrame, prefixes: list[str], dst_root: str
+) -> tuple[list[Move], pl.DataFrame]:
+    """Return (moves, report). ``report`` statuses: planned / collision (dst
+    exists) / prefix_has_cmip6 (the prefix holds a valid CMIP6 file) /
+    empty_prefix (no scanned files under it; src is the prefix)."""
+    dst_root = dst_root.rstrip("/")
+    rows = []
+    for prefix in prefixes:
+        prefix = prefix.strip("/")
+        name = prefix.rsplit("/", 1)[-1]
+        sub = holdings.filter(
+            pl.col("file_type") != "dir",
+            pl.col("rel_path").str.starts_with(prefix + "/"),
+        ).sort("rel_path")
+        if sub.is_empty():
+            rows.append({"src": prefix, "dst": None, "status": "empty_prefix"})
+            continue
+        has_cmip6 = sub.filter(drs_status="ok").height > 0
+        for r in sub.iter_rows(named=True):
+            dst = f"{dst_root}/{name}/{r['rel_path'][len(prefix) + 1 :]}"
+            if has_cmip6:
+                status = "prefix_has_cmip6"
+            elif os.path.lexists(dst):
+                status = "collision"
+            else:
+                status = "planned"
+            rows.append({"src": r["path"], "dst": dst, "status": status})
+    report = pl.DataFrame(rows, schema=REPORT_SCHEMA)
+    moves = [
+        Move(src=r["src"], dst=r["dst"], kind="relocate", note="native, not CMIP6")
+        for r in report.filter(status="planned").iter_rows(named=True)
+    ]
+    return moves, report

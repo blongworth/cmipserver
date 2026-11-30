@@ -14,6 +14,10 @@ Rules:
   file there that reads ok but differs in size or checksum from an ESGF
   version its dir doesn't map to alone is ``report_only``
   (``version_unknown:...``), not re-downloaded.
+- A numeric dir of only empty files (map status ``all_empty``) is refilled
+  from the latest ESGF version: empties of the same name are re-downloaded,
+  the version's other files come in as ``missing_local``, and empties whose
+  name is not in it are ``quarantine`` only (``empty_not_in_latest``).
 - ESGF file missing from a version we hold: ``redownload``.
 - ``report_only`` per dataset: ``retracted``, ``superseded``,
   ``dataset_not_on_esgf``; per file: ``attr_mismatch``; per issue: time
@@ -167,6 +171,22 @@ def plan(
                         dataset_id=_dataset_id(r, "esgf_version"),
                         local_path=r["path"],
                         drs_rel_path=drs_rel,
+                        evidence=evidence,
+                    )
+                )
+            elif (
+                r.get("map_status") == "all_empty"
+                and r["nc_status"] == "empty"
+                and r["latest_version"]
+            ):
+                # placeholder dir refilled from the latest version, which has
+                # no file of this name: set the empty placeholder aside
+                actions.append(
+                    RepairAction(
+                        action="quarantine",
+                        reason="empty_not_in_latest",
+                        dataset_id=_dataset_id(r),
+                        local_path=r["path"],
                         evidence=evidence,
                     )
                 )

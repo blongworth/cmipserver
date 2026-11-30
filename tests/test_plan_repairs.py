@@ -1,5 +1,5 @@
 import polars as pl
-from conftest import HUS, TAS, TS, esgf_frames
+from conftest import EMP, HUS, TAS, TS, esgf_frames
 
 from whoi_cmip_reorg_code.manifest import RepairManifest, load
 from whoi_cmip_reorg_code.repairs import plan
@@ -94,12 +94,13 @@ def test_numeric_dir_repaired_in_place(numeric_compare):
             ("tas", "v20190101", False, [("a.nc", 10, "a"), ("b.nc", 20, "b1")]),
             ("tas", "v20190101", False, [("c.nc", 30, "c")]),
             ("ts", "v20190101", True, [("t.nc", 8, "t"), ("u.nc", 9, "u")]),
+            ("tauu", "v20200101", True, [("e1.nc", 100, "n1"), ("e3.nc", 300, "n3")]),
         ]
     )
     ncinfo = pl.DataFrame(
         {
             "path": local["path"],
-            "nc_status": ["empty" if n == "b.nc" else "ok" for n in local["name"]],
+            "nc_status": ["empty" if s == 0 else "ok" for s in local["size_bytes"]],
             "nc_error": [None] * local.height,
             "attr_mismatch_detail": [None] * local.height,
         },
@@ -113,9 +114,22 @@ def test_numeric_dir_repaired_in_place(numeric_compare):
     # missing files go into the held dir, numeric or bare date
     assert redl[f"{TAS}/c.nc"].reason == "missing_local"
     assert redl[f"{TS}/u.nc"].reason == "missing_local"
-    assert set(redl) == {f"{TAS}/b.nc", f"{TAS}/c.nc", f"{TS}/u.nc"}
-    quar = [a.local_path for a in actions if a.action == "quarantine"]
-    assert quar == [f"/store/{TAS}/b.nc"]
+    # placeholder dir: e1 refetched from the latest, e3 added, e2 set aside
+    assert redl[f"{EMP}/e1.nc"].checksum == "n1"
+    assert redl[f"{EMP}/e3.nc"].reason == "missing_local"
+    assert set(redl) == {
+        f"{TAS}/b.nc",
+        f"{TAS}/c.nc",
+        f"{TS}/u.nc",
+        f"{EMP}/e1.nc",
+        f"{EMP}/e3.nc",
+    }
+    quar = {(a.local_path, a.reason) for a in actions if a.action == "quarantine"}
+    assert quar == {
+        (f"/store/{TAS}/b.nc", "nc_empty+size_mismatch"),
+        (f"/store/{EMP}/e1.nc", "nc_empty+size_mismatch"),
+        (f"/store/{EMP}/e2.nc", "empty_not_in_latest"),
+    }
     # reads ok, size differs, dir maps to no version: reported, not replaced
     z = [a for a in actions if a.local_path == f"/store/{HUS}/z.nc"]
     assert [(a.action, a.reason) for a in z] == [

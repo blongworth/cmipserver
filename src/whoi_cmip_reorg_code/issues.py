@@ -11,7 +11,8 @@ Classes (``ISSUE_CLASSES``) and their reasons:
   (a local restore, no ESGF needed), else the ``nc_error``.
 - ``missing``: ``gap`` from the filename gap check; ``gap_hidden`` for a gap
   that appears only once broken files are taken out (an empty file used to
-  fill the slot).
+  fill the slot). Only holes between readable files: a wholly broken
+  dataset, or broken files at either end of one, add no row.
 - ``duplicated``: ``overlap``, ``duplicate`` from the gap check.
 - ``mislabeled``: ``path_filename_mismatch`` (scan), ``attr_mismatch``
   (ncinfo).

@@ -213,6 +213,43 @@ the exact string. Revisit when intake-esm is fixed.
 CMIP6, from the L4 scan, `check_nc` and `find_gaps`. "2022 list" is the old
 server's file list (Feb 2022).
 
+### Problem register (2026-11-30, `cmip6_issues.py` on L4; Slurm 439584)
+`runs/2026-11-30_repair0/issues.{parquet,md}`. Every count that can be
+compared matches the audit. "Datasets" means distinct dirs.
+
+| Class / reason | Rows | Datasets | Note |
+|---|---:|---:|---|
+| `broken / nc_empty` | 14,462 | 129 | none has a readable same-named copy elsewhere in the scan, so every one is an ESGF re-fetch |
+| `duplicated / overlap` | 661 | 379 | 370 have overlap as their gap status; the other 9 also have gaps |
+| `missing / gap` | 279 | 106 | |
+| `missing / gap_hidden` | 3 | 2 | all `EC-Earth3-CC`. Only counts holes between readable files; datasets that are wholly empty, or empty at either end, don't show here |
+| `mislabeled` | 7 + 8 | 6 + 7 | |
+| `nonstandard_name` | 2,216 | 45 | |
+| `not_nc / .json` | 31,030 | 31,030 | one per dataset dir, every model, named `<var>_<table>_<source>_<exp>_<member>_<grid>.json`: a dataset's CMIP6 global attributes plus an `id` hash (checked on one file). Probably what the old server's Solr index was fed from, so leave them while the old server runs |
+| `not_nc` other | 11 | | 9 `.DS_Store` (CESM2, LENS, `CMIP/`); `CMIP/NCAR/LENS/diatChl/.md5_results` (921 B, 2024-11-21; keep, may help check LENS); one `.nc.copy`: an `r3i1p1f1` FGOALS-f3-L `mrso` file (104.7 MB, 2019-09-27) inside the `r1i1p1f1` dir. Proposal: compare with the `r3i1p1f1` file, then quarantine |
+| `suspect / bulk_event_mtime` | 169 | 166 | read ok, mtime 2022-02-03/04 (UTC): `KACE-1-0-G` 148 (abrupt-4xCO2 52, 1pctCO2 52, amip 44), `FGOALS-g3` 10, `FIO-ESM-2-0` 6, `FGOALS-f3-L` 2, `KIOST-ESM`, `CAS-ESM2-0`, `E3SM-1-0` 1 each. Proposal: deep-read and checksum them |
+
+**Empty files by dataset**: 124 of the 129 datasets are **all empty**
+(14,278 files), so they are missing datasets with placeholder names, not
+damaged files: `EC-Earth3-CC` 1pctCO2 46 (7,426 files) and abrupt-4xCO2 43
+(6,767), historical 1; `CAS-ESM2-0` 23; `SAM0-UNICON` 4; `CESM2-WACCM` 3;
+`KACE-1-0-G` 4. Five are partly empty: `EC-Earth3-CC` abrupt-4xCO2, 4
+datasets (183 of 660 files empty), and 1pctCO2, 1 (1 of 165).
+
+Consequences for the repair plan:
+- An all-empty `1/` dir maps to no ESGF version (`none`: sizes can't match),
+  so its empties are matched to the **latest** ESGF version by name, and
+  missing files are not looked for. If the latest version has different file
+  names (re-chunked), the empties come out `report_only`
+  (`corrupt_not_on_esgf`). Proposal: for all-empty dirs, fetch the whole
+  latest ESGF version into the dir and quarantine all the placeholders.
+  Built 2026-11-30 (`all_empty` map status).
+- The 4 `KACE-1-0-G` empties are the `day` files in `Amon` dirs
+  (`path_filename_mismatch`). Repairing them in place would put correct
+  `day` data back under `Amon`, so leave them out of the first pass and
+  decide the label question first. Pilot on `CESM2-WACCM` (3 all-empty
+  datasets, numeric dirs), then `CAS-ESM2-0` (bare-date dirs).
+
 ### Zero-byte files: 14,462 (open, Phase B repair worklist)
 2.0% of 732,134 files are 0 bytes (`nc_status = empty`): `EC-Earth3-CC` 14,378,
 `SAM0-UNICON` 44, `CAS-ESM2-0` 33, `KACE-1-0-G` 4, `CESM2-WACCM` 3.
@@ -240,7 +277,11 @@ Excluded from the catalog. Do not loosen the parser or `reorg` them.
   One file from each has no CMIP6 global attributes: `LENS` is CESM1/CAM5
   (CMIP5 era, 2013), `CESM_HR` has no CMIP metadata, `CESM2-LE` is native CICE
   output with CMIP6-style member names. Not published CMIP6, don't fit the DRS.
-  Decide: leave out, or add as their own product.
+  Decision (2026-11-30): move them out of the CMIP6 tree to a sibling of
+  `data/cmip6` (proposed `/proj/cmip6/data/cesm/{LENS,CESM_HR,CESM2-LE}`;
+  name to confirm), keeping their layout. Plan with `plan_moves.py
+  relocate` (`audit-runbook.md` 7c); needs approval. Whether to list or
+  catalog them there is a later decision.
 - **SAM0-UNICON** (1,638, all in the 2022 list): an underscore between
   six-digit dates (`tauuo_Omon_SAM0-UNICON_piControl_r1i1p1f1_gn_055101_056012.nc`).
   Open: upstream names or a WHOI rename? Cataloging them needs a reviewed rename.

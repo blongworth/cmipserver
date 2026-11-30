@@ -44,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--scan", required=True)
     s.add_argument("--ncinfo", help="dir of ncinfo_*.parquet (or one file)")
     s.add_argument("--esgf", help="esgf_compare.parquet")
+    s.add_argument("--issues", help="issues.parquet (cmip6_issues.py): add suspects")
     s.add_argument("--sample-per-source", type=int, default=20)
     s.add_argument("--seed", type=int, default=0)
     s.add_argument("--out", required=True)
@@ -61,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
             _scan_dir(args.esgf, "esgf_compare.parquet"),
             args.sample_per_source,
             args.seed,
+            _scan_dir(args.issues, "issues.parquet"),
         )
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         c.write_parquet(args.out)

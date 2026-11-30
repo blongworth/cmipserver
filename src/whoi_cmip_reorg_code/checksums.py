@@ -2,7 +2,8 @@
 
 Hashing all of /proj/cmip6 would read the whole store, so ``select_candidates``
 picks: files with an ``nc_status`` problem, files whose size differs from
-ESGF, and a seeded random sample of healthy files per source_id. The sample
+ESGF, ``suspect`` files from the problem register (``issues.py``), and a
+seeded random sample of healthy files per source_id. The sample
 failure rate decides whether a full pass is worth it.
 """
 
@@ -48,9 +49,11 @@ def select_candidates(
     esgf_compare: pl.LazyFrame | None = None,
     sample_per_source: int = 20,
     seed: int = 0,
+    issues: pl.LazyFrame | None = None,
 ) -> pl.DataFrame:
     """Files to hash, one row each, with every ``reason`` that applies
-    (``nc_status:<s>``, ``esgf_size_mismatch``, ``sample``)."""
+    (``nc_status:<s>``, ``esgf_size_mismatch``, ``suspect:<reason>``,
+    ``sample``)."""
     files = (
         holdings.filter(
             pl.col("file_type") == "file",
@@ -71,6 +74,14 @@ def select_candidates(
             esgf_compare.filter(pl.col("esgf_status") == "size_mismatch")
             .select("path", reason=pl.lit("esgf_size_mismatch"))
             .collect()
+        )
+    if issues is not None:
+        parts.append(
+            issues.filter(issue_class="suspect")
+            .select("rel_path", reason=pl.concat_str(pl.lit("suspect:"), "reason"))
+            .collect()
+            .join(files.select("path", "rel_path"), on="rel_path")
+            .select("path", "reason")
         )
     if sample_per_source > 0:
         # healthy files only, ranked by rel_path so the sample does not depend

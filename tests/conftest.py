@@ -508,6 +508,7 @@ TAS = "CMIP/NCAR/S/historical/r1i1p1f1/Amon/tas/gn/1"
 PR = "CMIP/NCAR/S/historical/r1i1p1f1/Amon/pr/gn/1"
 HUS = "CMIP/NCAR/S/historical/r1i1p1f1/Amon/hus/gn/1"
 TS = "CMIP/NCAR/S/historical/r1i1p1f1/Amon/ts/gn/20190101"
+EMP = "CMIP/NCAR/S/historical/r1i1p1f1/Amon/tauu/gn/1"
 
 
 @pytest.fixture
@@ -520,6 +521,8 @@ def numeric_compare():
             (PR, "pr", "1", "y.nc", 6),  # only in v20200101
             (HUS, "hus", "1", "z.nc", 7),  # sizes match nothing
             (TS, "ts", "20190101", "t.nc", 8),  # bare-date dir
+            (EMP, "tauu", "1", "e1.nc", 0),  # all-empty placeholder dir
+            (EMP, "tauu", "1", "e2.nc", 0),
         ]
     )
     ds, fs = esgf_frames(
@@ -531,6 +534,9 @@ def numeric_compare():
             ("pr", "v20200101", True, [("y.nc", 6, "y")]),
             ("hus", "v20190101", True, [("z.nc", 99, "z")]),
             ("ts", "v20190101", True, [("t.nc", 8, "t"), ("u.nc", 9, "u")]),
+            # the old version had e1 and e2; the latest re-chunked to e1 and e3
+            ("tauu", "v20190101", False, [("e1.nc", 50, "o1"), ("e2.nc", 50, "o2")]),
+            ("tauu", "v20200101", True, [("e1.nc", 100, "n1"), ("e3.nc", 300, "n3")]),
         ]
     )
     from whoi_cmip_reorg_code.esgf import compare
