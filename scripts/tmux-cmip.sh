@@ -9,9 +9,9 @@ set -euo pipefail
 
 S=cmip
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-MIN_COLS=${MIN_COLS:-160}
-MIN_LINES=${MIN_LINES:-40}
-WATCH="watch -n 30 'squeue -u \$USER'"
+MIN_COLS=${MIN_COLS:-80}
+MIN_LINES=${MIN_LINES:-20}
+WATCH="watch -n 5 'squeue -u \$USER'"
 
 if tmux has-session -t "$S" 2>/dev/null; then
   exec tmux attach -t "$S"
