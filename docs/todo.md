@@ -229,9 +229,16 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
 - [x] All-empty dirs are refilled from the latest ESGF version in place
   (`all_empty` map status; 2026-11-30).
 - [ ] Deep-read and checksum the 169 `suspect` files (148 KACE-1-0-G).
-- [ ] `check_esgf.py` pilot `--source-id CESM2-WACCM`, then `CAS-ESM2-0`
-  (bare-date dirs), `SAM0-UNICON`, `EC-Earth3-CC`, the gap/overlap source_ids,
-  then the whole store (version map for every `1/` dir).
+- [x] `check_esgf.py` pilot `CESM2-WACCM` (2026-11-30): plan correct, but
+  the 3 `Ofx` files 404 at UCAR with no replica (`audit-findings.md`, "ESGF
+  pilot"). Empties left in place.
+- [ ] Decide on the 3 CESM2-WACCM `Ofx` empties (no reachable copy): leave,
+  or quarantine without a replacement.
+- [ ] `check_esgf.py --issues` pilot `CAS-ESM2-0` (bare-date dirs), then
+  `SAM0-UNICON`, `EC-Earth3-CC`, the gap/overlap source_ids, then the whole
+  store (version map for every `1/` dir).
+- [ ] Later, if batches hit 404s: replica URL fallback in `download_esgf`
+  (keep every HTTPS URL per file, try in order, status `unavailable`).
 - [ ] Checksums on a candidate set: bulk-event files, overlap and gap
   datasets, a 0.1% random sample.
 - [ ] `plan_repairs.py` → review → `download_esgf.py` to staging (Slurm for

@@ -250,6 +250,32 @@ Consequences for the repair plan:
   decide the label question first. Pilot on `CESM2-WACCM` (3 all-empty
   datasets, numeric dirs), then `CAS-ESM2-0` (bare-date dirs).
 
+### ESGF pilot: CESM2-WACCM (2026-11-30, open: no reachable copy)
+`check_esgf --issues ... --source-id CESM2-WACCM` against the ORNL bridge:
+4 datasets queried, 0 errors; 6 files `match`, the 3 empties
+`size_mismatch`; version map 3 `all_empty` (to `v20190227`), 1 `single`
+(piControl `Omon/wo`, `v20190320`). `plan_repairs`: 3 `redownload`, 3
+`quarantine`, 1 `time_gap` report (the piControl `wo` gap is in ESGF's copy
+of that version too: an upstream gap).
+
+The 3 empties are the historical r1i1p1f1 `Ofx` fields `areacello`,
+`deptho`, `volcello`. ESGF lists them (UCAR original, no replicas), but the
+download returned **404** for all three, from hydra and from a laptop. Not
+found elsewhere: the CEDA index returned 404, DKRZ and IPSL did not answer,
+and the AWS `esgf-world` mirror returned 404. The same field from other
+CESM2-WACCM experiments and members is reachable, but each file has a
+different checksum, so it is not a faithful repair.
+
+- Status: on ESGF, **no reachable copy**. The empties stay in place; the
+  pilot moves were not planned or applied. Quarantining them without a
+  replacement is a later decision. Only side effect: empty dirs under
+  `/proj/cmip6/tmp/staging/CMIP/NCAR/CESM2-WACCM/`.
+- `download_esgf` uses one URL per file (the original's when there is one).
+  A fallback to replica URLs (same SHA256) would help where the original
+  is gone but replicas exist; deferred (2026-11-30), build if later batches
+  hit 404s.
+- Next pilot: `CAS-ESM2-0` (33 empties, bare-date dirs).
+
 ### Zero-byte files: 14,462 (open, Phase B repair worklist)
 2.0% of 732,134 files are 0 bytes (`nc_status = empty`): `EC-Earth3-CC` 14,378,
 `SAM0-UNICON` 44, `CAS-ESM2-0` 33, `KACE-1-0-G` 4, `CESM2-WACCM` 3.
