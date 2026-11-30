@@ -49,9 +49,11 @@ from each catalog's invalid list. CMIP5 adds 18 TB outside `data/`.
   catalogs").
 
 **Main open items.**
-- CMIP6 version mapping (numeric `1` dirs; bare-date dirs to rename?).
-- Repairs: re-fetch CMIP6 empties and gaps from ESGF, and the damaged and
-  missing non-CMIP6 files from their sources.
+- CMIP6 version dir renames (numeric `1` dirs, bare-date dirs): later; repairs
+  no longer wait on it (2026-11-30, see "Version directories").
+- Repairs: re-fetch CMIP6 empties and gaps from ESGF (plan:
+  `docs/audit-runbook.md` 3b-7), and the damaged and missing non-CMIP6 files
+  from their sources.
 - Out-of-catalog CMIP6 files: native CESM output and SAM0-UNICON names.
 - Site docs for users: synchronous dask scheduler, locking off, `use_cftime`.
 - Cleanup proposals (quarantines, duplicates, stray files) and the owner
@@ -67,8 +69,11 @@ from each catalog's invalid list. CMIP5 adds 18 TB outside `data/`.
 - **Numeric** (`.../gn/1/`, not `vYYYYMMDD`): the usual layout here, and in the
   old server's file list (L1, 2026-11-12). `drs.py` accepts them as `ok` (scan
   column `version_scheme` = `numeric`), so `reorg` never moves them. They will
-  not match ESGF versions, so `check_esgf` and `plan_repairs` do nothing useful
-  on them until a mapping is decided (Phase B, `audit-runbook.md` step 4).
+  not match ESGF versions as names. Decision (2026-11-30): match them to ESGF
+  by file name and size and repair in place (same name, same `1/` dir);
+  `check_esgf` writes `esgf_version_map.parquet` (`single` / `mixed` /
+  `none` per dir). Renaming `1/` to `vYYYYMMDD` from that map is a separate,
+  later decision (`audit-runbook.md` step 4).
 - **Bare date** (`20201224`, no `v`): `CMIP/CAS/CAS-ESM2-0` and possibly others
   (count `version_scheme = 'bare_date'` in the scan). They scan as `ok` and are
   not reorganized. The DRS path is just `v` + the dir name, so they are a safe

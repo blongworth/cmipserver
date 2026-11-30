@@ -351,24 +351,120 @@ ESGF_STATUSES = (
 )
 
 
+def _match_version() -> pl.Expr:
+    """The local version as ESGF spells it: ``vYYYYMMDD`` as is, a bare date
+    ``YYYYMMDD`` with ``v`` added, a numeric dir (``1``) unknown (null)."""
+    v = pl.col("version")
+    return (
+        pl.when(v.str.starts_with("v"))
+        .then(v)
+        .when(v.str.contains(r"^\d{8}$"))
+        .then(pl.lit("v") + v)
+        .otherwise(pl.lit(None, pl.String))
+    )
+
+
+def _local_dir() -> pl.Expr:
+    """For files in a version dir that is not ``vYYYYMMDD`` (numeric ``1``,
+    bare date), the dir relative to the scan root, so repairs go in place.
+    Null otherwise."""
+    v = pl.col("version")
+    return (
+        pl.when(v.is_not_null() & ~v.str.starts_with("v"))
+        .then(pl.col("rel_path").str.replace(r"/[^/]*$", ""))
+        .otherwise(pl.lit(None, pl.String))
+    )
+
+
+VERSION_MAP_STATUSES = ("single", "mixed", "none")
+
+
+def _version_map(local: pl.DataFrame, ef: pl.DataFrame) -> pl.DataFrame:
+    """One row per local numeric version dir: which ESGF version its files are.
+
+    A file *matches* a version when the name and size agree. ``mapped_version``
+    is the version most files match (ties: the newest). ``status``: ``single``
+    (every file that matches any version matches the mapped one), ``mixed``
+    (files from more than one version, e.g. overlapping time chunks), ``none``
+    (no file matches; empty files alone never map a dir).
+    """
+    num = local.filter(
+        pl.col("local_dir").is_not_null() & pl.col("match_version").is_null()
+    )
+    dirs = num.group_by("local_dir", *QUERY_FACETS, "version").agg(n_files=pl.len())
+    hits = num.join(ef, on=[*QUERY_FACETS, "name"], how="inner").filter(
+        pl.col("esgf_size") == pl.col("size_bytes")
+    )
+    per_v = hits.group_by("local_dir", "esgf_version").agg(
+        n_match=pl.col("path").n_unique()
+    )
+    best = (
+        per_v.sort(["n_match", "esgf_version"], descending=True)
+        .group_by("local_dir", maintain_order=True)
+        .agg(
+            mapped_version=pl.col("esgf_version").first(),
+            n_mapped=pl.col("n_match").first(),
+            esgf_versions=pl.col("esgf_version").sort(),
+        )
+    )
+    any_hit = hits.group_by("local_dir").agg(n_any_match=pl.col("path").n_unique())
+    return (
+        dirs.join(best, on="local_dir", how="left")
+        .join(any_hit, on="local_dir", how="left")
+        .with_columns(
+            pl.col("n_mapped", "n_any_match").fill_null(0),
+            status=pl.when(pl.col("mapped_version").is_null())
+            .then(pl.lit("none"))
+            .when(pl.col("n_mapped") == pl.col("n_any_match"))
+            .then(pl.lit("single"))
+            .otherwise(pl.lit("mixed")),
+        )
+        .select(
+            "local_dir",
+            *QUERY_FACETS,
+            pl.col("version").alias("local_version"),
+            "n_files",
+            "n_any_match",
+            "mapped_version",
+            "n_mapped",
+            "esgf_versions",
+            "status",
+        )
+        .sort("local_dir")
+    )
+
+
 def compare(
     holdings: pl.LazyFrame,
     esgf_datasets: pl.DataFrame,
     esgf_files: pl.DataFrame,
     queried: pl.DataFrame | None = None,
-) -> tuple[pl.DataFrame, pl.DataFrame]:
+) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
     """Join local files with ESGF records.
 
-    Returns (local, missing_local):
+    Returns (local, missing_local, version_map):
 
     ``local``: one row per local file (path, rel_path, facets, version, name,
     size_bytes) plus ``esgf_status``, ``esgf_version`` (the version matched,
     which for files outside a version dir is the one whose size matches, else
     the latest), ``esgf_size``, ``esgf_checksum``, ``esgf_checksum_type``,
-    ``esgf_url``, ``latest_version``, ``superseded``, ``retracted``.
+    ``esgf_url``, ``latest_version``, ``superseded``, ``retracted``, and
+    ``local_dir`` (set for numeric and bare-date version dirs: repairs go
+    there, in place, not to a new ``vYYYYMMDD`` dir), ``version_known``
+    (False for a numeric dir's file unless the dir maps to ``esgf_version``
+    alone: a size difference then need not mean damage).
 
-    ``missing_local``: ESGF files in a version held locally (DRS version dir)
-    that are absent from that local directory set.
+    Numeric version dirs (``.../gn/1/``) match ESGF by name, like files outside
+    a version dir: size match first, then the dir's mapped version (see
+    ``_version_map``), then the latest. Bare-date dirs (``20201224``) match
+    ``v20201224``.
+
+    ``missing_local``: ESGF files in a version held locally that are absent
+    from that local directory. A numeric dir counts as holding its mapped
+    version only when its map status is ``single``. ``local_dir`` is set for
+    rows that belong in a numeric or bare-date dir.
+
+    ``version_map``: one row per numeric version dir (``_version_map``).
 
     ``queried``: the facet combinations that were queried; anything else is
     ``not_queried`` (e.g. a pilot run on one source_id).
@@ -377,6 +473,7 @@ def compare(
         holdings.filter(pl.col("file_type") == "file", pl.col("facet_parse_ok"))
         .select("path", "rel_path", *QUERY_FACETS, "version", "name", "size_bytes")
         .collect()
+        .with_columns(match_version=_match_version(), local_dir=_local_dir())
     )
     ds = esgf_datasets
     latest = (
@@ -400,21 +497,35 @@ def compare(
         pl.col("checksum_type").alias("esgf_checksum_type"),
         pl.col("url").alias("esgf_url"),
     )
+    vmap = _version_map(local, ef)
+    local = local.join(
+        vmap.select(
+            "local_dir",
+            pl.col("mapped_version"),
+            pl.col("status").alias("map_status"),
+        ),
+        on="local_dir",
+        how="left",
+    )
 
     # Candidate ESGF records per local file: same name, and same version when
-    # the local version is known. Prefer a size match, then the latest version.
+    # the local version is known. Prefer a size match, then the dir's mapped
+    # version, then the latest version.
     cand = (
         local.join(ef, on=[*QUERY_FACETS, "name"], how="inner")
         .filter(
-            pl.col("version").is_null() | (pl.col("version") == pl.col("esgf_version"))
+            pl.col("match_version").is_null()
+            | (pl.col("match_version") == pl.col("esgf_version"))
         )
         .join(latest.select(*QUERY_FACETS, "latest_version"), on=QUERY_FACETS)
         .with_columns(
             _rank=pl.when(pl.col("esgf_size") == pl.col("size_bytes"))
             .then(0)
-            .when(pl.col("esgf_version") == pl.col("latest_version"))
+            .when(pl.col("esgf_version") == pl.col("mapped_version"))
             .then(1)
-            .otherwise(2)
+            .when(pl.col("esgf_version") == pl.col("latest_version"))
+            .then(2)
+            .otherwise(3)
         )
         .sort("_rank", "esgf_version", descending=[False, True])
         .unique("path", keep="first", maintain_order=True)
@@ -439,9 +550,9 @@ def compare(
     )
 
     on_esgf = pl.col("latest_version").is_not_null()
-    ver_known = pl.col("version").is_null() | pl.col("esgf_versions").list.contains(
-        pl.col("version")
-    )
+    ver_known = pl.col("match_version").is_null() | pl.col(
+        "esgf_versions"
+    ).list.contains(pl.col("match_version"))
     status = (
         pl.when(pl.col("_q").is_null())
         .then(pl.lit("not_queried"))
@@ -458,13 +569,27 @@ def compare(
         .then(pl.lit("version_not_on_esgf"))
         .otherwise(pl.lit("not_in_esgf_version"))
     )
+    # the version a file is held as: its DRS dir, else its dir's single map
+    held_version = pl.coalesce(
+        "match_version",
+        pl.when(pl.col("map_status") == "single").then(pl.col("mapped_version")),
+    )
     local_out = (
         best.with_columns(
             esgf_status=status,
-            superseded=pl.col("version").is_not_null()
+            superseded=held_version.is_not_null()
             & on_esgf
-            & (pl.col("version") < pl.col("latest_version")),
+            & (held_version < pl.col("latest_version")),
             retracted=pl.col("retracted").fill_null(False),
+            # a numeric dir's file is only known to be in esgf_version when the
+            # dir maps to that one version; otherwise a size or checksum
+            # difference may just mean an older version
+            version_known=pl.col("local_dir").is_null()
+            | pl.col("match_version").is_not_null()
+            | (
+                (pl.col("map_status") == "single")
+                & (pl.col("esgf_version") == pl.col("mapped_version"))
+            ).fill_null(False),
         )
         .select(
             "path",
@@ -482,19 +607,25 @@ def compare(
             "latest_version",
             "superseded",
             "retracted",
+            "local_dir",
+            "version_known",
         )
         .sort("rel_path")
     )
 
-    held = local.filter(pl.col("version").is_not_null())
-    held_versions = held.select(*QUERY_FACETS, "version").unique()
+    held = local.with_columns(held=held_version).filter(pl.col("held").is_not_null())
+    held_dirs = (
+        held.select(*QUERY_FACETS, pl.col("held").alias("version"), "local_dir")
+        .sort("local_dir", nulls_last=False)
+        .unique([*QUERY_FACETS, "version"], keep="first", maintain_order=True)
+    )
     missing = (
-        esgf_files.join(held_versions, on=[*QUERY_FACETS, "version"], how="semi")
+        esgf_files.join(held_dirs, on=[*QUERY_FACETS, "version"], how="inner")
         .join(
-            held.select(*QUERY_FACETS, "version", "name"),
+            held.select(*QUERY_FACETS, pl.col("held").alias("version"), "name"),
             on=[*QUERY_FACETS, "version", "name"],
             how="anti",
         )
         .sort(*QUERY_FACETS, "version", "name")
     )
-    return local_out, missing
+    return local_out, missing, vmap

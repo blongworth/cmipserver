@@ -1,7 +1,7 @@
 import check_esgf
 import polars as pl
 import pytest
-from conftest import ESGF_URL, FakeIndex, esgf_docs
+from conftest import ESGF_URL, HUS, PR, TAS, TS, FakeIndex, esgf_docs
 
 from whoi_cmip_reorg_code.esgf import (
     CachedFetcher,
@@ -219,10 +219,49 @@ def test_compare_size_match_preferred_over_latest():
     new = esgf_docs("S", "Amon", "tas", "v2", [("a.nc", 11, "new")])
     ds = pl.DataFrame(dataset_records(facets, [old[0], new[0]]))
     fs = pl.DataFrame(file_records(facets, [old[1], new[1]]))
-    local, _ = compare(holdings, ds, fs)
+    local, _, _ = compare(holdings, ds, fs)
     r = local.row(0, named=True)
     assert (r["esgf_status"], r["esgf_version"], r["latest_version"]) == (
         "match",
         "v1",
         "v2",
     )
+
+
+def test_numeric_version_map(numeric_compare):
+    _, _, vmap = numeric_compare
+    m = {r["local_dir"]: r for r in vmap.iter_rows(named=True)}
+    assert set(m) == {TAS, PR, HUS}  # bare dates and vYYYYMMDD are not mapped
+    assert (m[TAS]["status"], m[TAS]["mapped_version"]) == ("single", "v20190101")
+    assert (m[TAS]["n_files"], m[TAS]["n_any_match"]) == (2, 1)
+    assert m[PR]["status"] == "mixed"
+    assert m[PR]["esgf_versions"] == ["v20190101", "v20200101"]
+    assert (m[HUS]["status"], m[HUS]["mapped_version"]) == ("none", None)
+
+
+def test_numeric_compare_statuses(numeric_compare):
+    local, _, _ = numeric_compare
+    r = {x["name"]: x for x in local.iter_rows(named=True)}
+    assert (r["a.nc"]["esgf_status"], r["a.nc"]["esgf_version"]) == (
+        "match",
+        "v20190101",
+    )
+    assert r["a.nc"]["superseded"] is True  # dir maps to an older version
+    # the empty file takes its dir's mapped version, not the latest
+    assert (r["b.nc"]["esgf_status"], r["b.nc"]["esgf_version"]) == (
+        "size_mismatch",
+        "v20190101",
+    )
+    assert r["b.nc"]["local_dir"] == TAS
+    assert r["z.nc"]["esgf_status"] == "size_mismatch"
+    assert r["x.nc"]["superseded"] is False  # mixed dir: version unknown
+    assert (r["t.nc"]["esgf_status"], r["t.nc"]["local_dir"]) == ("match", TS)
+
+
+def test_numeric_missing_local(numeric_compare):
+    _, missing, _ = numeric_compare
+    got = {
+        (x["name"], x["version"], x["local_dir"]) for x in missing.iter_rows(named=True)
+    }
+    # single-map dir and bare-date dir get missing files; mixed/none do not
+    assert got == {("c.nc", "v20190101", TAS), ("u.nc", "v20190101", TS)}

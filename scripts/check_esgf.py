@@ -8,6 +8,7 @@ every response in --out/esgf_cache.parquet, and writes to --out:
     esgf_query_errors.parquet  datasets whose query failed (re-run to retry)
     esgf_compare.parquet       one row per local file with esgf_status
     esgf_missing_local.parquet ESGF files absent from a version held locally
+    esgf_version_map.parquet   numeric version dirs (gn/1/) -> ESGF version
 
 --index-url has no default on purpose: confirm the search endpoint (the ESGF
 1.5 bridge or an index node) before running. Re-runs reuse the cache, so only
@@ -105,11 +106,14 @@ def main(argv: list[str] | None = None, fetcher: Fetcher | None = None) -> int:
     errs = pl.read_parquet(out / "esgf_query_errors.parquet")
     # failed queries count as not queried, not as "not on ESGF"
     queried = queried.join(errs, on=list(queried.columns), how="anti")
-    local, missing = compare(holdings, ds, fs, queried)
+    local, missing, vmap = compare(holdings, ds, fs, queried)
     local.write_parquet(out / "esgf_compare.parquet")
     missing.write_parquet(out / "esgf_missing_local.parquet")
+    vmap.write_parquet(out / "esgf_version_map.parquet")
     print(local.group_by("esgf_status").len().sort("esgf_status"), file=sys.stderr)
     print(f"missing locally: {missing.height} files", file=sys.stderr)
+    if vmap.height:
+        print(vmap.group_by("status").len().sort("status"), file=sys.stderr)
     return 0
 
 

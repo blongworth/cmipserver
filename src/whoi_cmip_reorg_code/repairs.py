@@ -10,6 +10,10 @@ Rules:
 - Bad, with a usable ESGF record (HTTP url + checksum, version not retracted):
   ``redownload`` into staging + ``quarantine`` the original.
 - Bad, no usable ESGF record: ``report_only`` (``corrupt_not_on_esgf``).
+- Numeric version dirs (``gn/1/``) are repaired in place (``local_dir``). A
+  file there that reads ok but differs in size or checksum from an ESGF
+  version its dir doesn't map to alone is ``report_only``
+  (``version_unknown:...``), not re-downloaded.
 - ESGF file missing from a version we hold: ``redownload``.
 - ``report_only`` per dataset: ``retracted``, ``superseded``,
   ``dataset_not_on_esgf``; per file: ``attr_mismatch``; per issue: time
@@ -39,6 +43,11 @@ DRS_ORDER = (
 
 
 def _drs_rel(r: dict) -> str | None:
+    """Install path relative to the DRS root. Files in a numeric (``1``) or
+    bare-date version dir are repaired in place (``local_dir``), so the
+    dataset stays in one dir; otherwise the ESGF version dir."""
+    if r.get("local_dir") and r.get("name"):
+        return f"{r['local_dir']}/{r['name']}"
     parts = [r.get(k) for k in DRS_ORDER] + [r.get("esgf_version"), r.get("name")]
     return "/".join(parts) if all(parts) else None
 
@@ -115,7 +124,18 @@ def plan(
                 "esgf_version": r["esgf_version"],
             }
         )
-        if why:
+        if why and r.get("version_known") is False and "nc_" not in why[0]:
+            # reads fine, differs from an ESGF version it may not belong to
+            actions.append(
+                RepairAction(
+                    action="report_only",
+                    reason=f"version_unknown:{'+'.join(why)}",
+                    dataset_id=_dataset_id(r),
+                    local_path=r["path"],
+                    evidence=evidence,
+                )
+            )
+        elif why:
             reason = "+".join(why)
             drs_rel = _drs_rel(r)
             usable = (

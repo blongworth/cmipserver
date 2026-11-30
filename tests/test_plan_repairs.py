@@ -1,4 +1,5 @@
 import polars as pl
+from conftest import HUS, TAS, TS, esgf_frames
 
 from whoi_cmip_reorg_code.manifest import RepairManifest, load
 from whoi_cmip_reorg_code.repairs import plan
@@ -84,3 +85,39 @@ def test_retracted_is_not_redownloaded(audit):
     tos = [a for a in actions if a.dataset_id and ".tos." in a.dataset_id]
     assert {a.action for a in tos} == {"report_only"}
     assert any(a.reason.startswith("corrupt_not_on_esgf") for a in tos)
+
+
+def test_numeric_dir_repaired_in_place(numeric_compare):
+    local, missing, _ = numeric_compare
+    _, fs = esgf_frames(
+        [
+            ("tas", "v20190101", False, [("a.nc", 10, "a"), ("b.nc", 20, "b1")]),
+            ("tas", "v20190101", False, [("c.nc", 30, "c")]),
+            ("ts", "v20190101", True, [("t.nc", 8, "t"), ("u.nc", 9, "u")]),
+        ]
+    )
+    ncinfo = pl.DataFrame(
+        {
+            "path": local["path"],
+            "nc_status": ["empty" if n == "b.nc" else "ok" for n in local["name"]],
+            "nc_error": [None] * local.height,
+            "attr_mismatch_detail": [None] * local.height,
+        },
+        schema_overrides={"nc_error": pl.String, "attr_mismatch_detail": pl.String},
+    )
+    actions = plan(local, fs, missing, ncinfo=ncinfo)
+    redl = {a.drs_rel_path: a for a in actions if a.action == "redownload"}
+    # empty file: same name, same numeric dir, from the dir's mapped version
+    assert redl[f"{TAS}/b.nc"].checksum == "b1"
+    assert redl[f"{TAS}/b.nc"].local_path == f"/store/{TAS}/b.nc"
+    # missing files go into the held dir, numeric or bare date
+    assert redl[f"{TAS}/c.nc"].reason == "missing_local"
+    assert redl[f"{TS}/u.nc"].reason == "missing_local"
+    assert set(redl) == {f"{TAS}/b.nc", f"{TAS}/c.nc", f"{TS}/u.nc"}
+    quar = [a.local_path for a in actions if a.action == "quarantine"]
+    assert quar == [f"/store/{TAS}/b.nc"]
+    # reads ok, size differs, dir maps to no version: reported, not replaced
+    z = [a for a in actions if a.local_path == f"/store/{HUS}/z.nc"]
+    assert [(a.action, a.reason) for a in z] == [
+        ("report_only", "version_unknown:size_mismatch")
+    ]

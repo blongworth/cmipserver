@@ -102,23 +102,40 @@ uv run scripts/find_gaps.py --scan $R/scan --out $R/gaps    # no --core yet
 `partial_coverage` still work; `core_gaps` is skipped. After it is filled in,
 re-run with `--core manifests/core.yaml` (offline, from the existing scan).
 
+## 3b. Problem register (offline)
+
+One table of every CMIP6 problem (broken, missing, duplicated, mislabeled,
+nonstandard names, misplaced, non-`.nc`, suspect bulk-event files), from the
+scan, ncinfo and gap outputs. Gaps hidden by empty files show as
+`gap_hidden`; a broken file with a readable same-named copy elsewhere names
+it in `detail`.
+
+```bash
+uv run scripts/cmip6_issues.py --scan $R/scan --ncinfo $R/ncinfo --gaps $R/gaps \
+    --out runs/$(date +%F)_repair0      # issues.parquet + issues.md
+```
+
 ## 4. ESGF (DTN; needs outbound HTTPS)
 
-**Postponed (Phase B): versioning.** The store uses numeric version dirs
-(`.../gn/1/`), which the DRS check accepts as `ok` (scan column
-`version_scheme` = `numeric`; `vYYYYMMDD` = `date`), so `reorg` never moves
-them. Phase A does not depend on this. Do not run steps 4-6 on numeric-version
-data until it is settled. Today they match nothing: every file gets
-`version_not_on_esgf` and `superseded`, there are no repairs or checksum
-candidates, and missing-file detection is empty (fails safe, but useless).
-Options when we pick it up:
+**Numeric version dirs** (`.../gn/1/`, scan column `version_scheme` =
+`numeric`). Decision (2026-11-30): match them to ESGF by file name and size,
+treating the local version as unknown, and repair **in place** (same name,
+same `1/` dir), so datasets stay in one dir and catalog ids don't change.
+Bare-date dirs (`20201224`) match `v20201224` and are also repaired in place.
+Renaming `1/` to `vYYYYMMDD` is a separate, later `reorg` decision.
 
-- Treat numeric local versions as unknown in `esgf.py` compare (match by name,
-  prefer size match, then latest). Caveats: a valid older version shows as
-  `size_mismatch`; repairs install to `gn/v<date>/` beside `gn/1/`; no
-  missing-file detection.
-- Map `1` to an ESGF version using the old server's file lists, if they
-  record it (not yet checked).
+- `esgf_version_map.parquet`: one row per numeric dir with the ESGF version
+  most of its files match (`mapped_version`) and `status`: `single` (every
+  matching file is in that version), `mixed` (files from more than one
+  version, the likely cause of overlaps), `none` (nothing matches).
+- Missing files (`esgf_missing_local`) are found for `single` dirs only, and
+  go into the same `1/` dir (`local_dir`).
+- A numeric-dir file that reads ok but differs in size or checksum from a
+  version its dir doesn't map to alone is `report_only`
+  (`version_unknown:...`), never re-downloaded. Empty and damaged files are
+  re-downloaded from the dir's mapped version, else the latest.
+- Pilot one small `--source-id` first (e.g. `KACE-1-0-G`) and check the
+  `drs_rel_path` of each `redownload` ends in `/1/<name>`.
 
 ```bash
 uv run scripts/check_esgf.py --scan $R/scan --out $R/esgf --index-url <URL> --source-id CESM2

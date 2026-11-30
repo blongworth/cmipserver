@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 import pytest
 import xarray as xr
 
@@ -441,3 +442,97 @@ def audit(messy_store, messy_scan, fake_esgf, tmp_path_factory) -> Path:
         ]
     )
     return out
+
+
+def numeric_holdings(rows):
+    """rows: (rel_dir, variable_id, version, name, size)."""
+    cols = {
+        k: []
+        for k in (
+            "path",
+            "rel_path",
+            "file_type",
+            "facet_parse_ok",
+            "source_id",
+            "experiment_id",
+            "member_id",
+            "table_id",
+            "variable_id",
+            "grid_label",
+            "version",
+            "name",
+            "size_bytes",
+        )
+    }
+    for d, var, ver, name, size in rows:
+        for k, v in {
+            "path": f"/store/{d}/{name}",
+            "rel_path": f"{d}/{name}",
+            "file_type": "file",
+            "facet_parse_ok": True,
+            "source_id": "S",
+            "experiment_id": "historical",
+            "member_id": "r1i1p1f1",
+            "table_id": "Amon",
+            "variable_id": var,
+            "grid_label": "gn",
+            "version": ver,
+            "name": name,
+            "size_bytes": size,
+        }.items():
+            cols[k].append(v)
+    return pl.LazyFrame(cols)
+
+
+def esgf_frames(versions):
+    """versions: (variable_id, version, latest, [(name, size, sha)])."""
+    from whoi_cmip_reorg_code.esgf import dataset_records, file_records
+
+    ds, fs = [], []
+    for var, ver, latest, files in versions:
+        facets = {
+            "source_id": "S",
+            "experiment_id": "historical",
+            "member_id": "r1i1p1f1",
+            "table_id": "Amon",
+            "variable_id": var,
+            "grid_label": "gn",
+        }
+        docs = esgf_docs("S", "Amon", var, ver, files, latest=latest)
+        ds += dataset_records(facets, docs[:1])
+        fs += file_records(facets, docs[1:])
+    return pl.DataFrame(ds), pl.DataFrame(fs)
+
+
+TAS = "CMIP/NCAR/S/historical/r1i1p1f1/Amon/tas/gn/1"
+PR = "CMIP/NCAR/S/historical/r1i1p1f1/Amon/pr/gn/1"
+HUS = "CMIP/NCAR/S/historical/r1i1p1f1/Amon/hus/gn/1"
+TS = "CMIP/NCAR/S/historical/r1i1p1f1/Amon/ts/gn/20190101"
+
+
+@pytest.fixture
+def numeric_compare():
+    holdings = numeric_holdings(
+        [
+            (TAS, "tas", "1", "a.nc", 10),  # matches v20190101
+            (TAS, "tas", "1", "b.nc", 0),  # empty
+            (PR, "pr", "1", "x.nc", 5),  # only in v20190101
+            (PR, "pr", "1", "y.nc", 6),  # only in v20200101
+            (HUS, "hus", "1", "z.nc", 7),  # sizes match nothing
+            (TS, "ts", "20190101", "t.nc", 8),  # bare-date dir
+        ]
+    )
+    ds, fs = esgf_frames(
+        [
+            ("tas", "v20190101", False, [("a.nc", 10, "a"), ("b.nc", 20, "b1")]),
+            ("tas", "v20190101", False, [("c.nc", 30, "c")]),
+            ("tas", "v20200101", True, [("a.nc", 11, "a2"), ("b.nc", 21, "b2")]),
+            ("pr", "v20190101", False, [("x.nc", 5, "x")]),
+            ("pr", "v20200101", True, [("y.nc", 6, "y")]),
+            ("hus", "v20190101", True, [("z.nc", 99, "z")]),
+            ("ts", "v20190101", True, [("t.nc", 8, "t"), ("u.nc", 9, "u")]),
+        ]
+    )
+    from whoi_cmip_reorg_code.esgf import compare
+
+    return compare(holdings, ds.unique(), fs)
