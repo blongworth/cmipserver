@@ -191,6 +191,14 @@ uv run scripts/download_esgf.py --repairs manifests/repairs/<date>.yaml \
 uv run scripts/download_esgf.py ... --execute
 ```
 
+Over ~5 GB, submit the `--execute` step instead (same as for products;
+re-submit to resume):
+
+```bash
+sbatch --export=ALL,REPAIRS=manifests/repairs/<date>.yaml,STAGING=/proj/cmip6/tmp/staging,LOG=$R/download.parquet \
+    slurm/download_esgf.sbatch
+```
+
 **Globus transfers (deferred 2026-11-30; not built).** The current repair
 runs use HTTPS (`download_esgf.py`) only; Globus is a later addition.
 VAST has a Globus endpoint, so large batches (EC-Earth3-CC's 14,378
