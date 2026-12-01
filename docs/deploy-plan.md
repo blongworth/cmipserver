@@ -67,8 +67,10 @@ fetch and catalog. Open items: `docs/todo.md`, "Data updates".
   paths shown). `infra/apache/cmip.conf` still has `Require all granted`;
   restrict it to WHOI ranges (**TBD**, ask IT) before announcing or pointing
   DNS at the VM.
-- **TLS (IT-9):** Let's Encrypt certificate in
-  `/etc/letsencrypt/live/cmip.whoi.edu/`.
+- **TLS (IT-9):** `cmip.conf` reads the certificate from
+  `/etc/letsencrypt/live/cmip.whoi.edu/`. The served certificate
+  (2026-12-01) is issued by SSL.com and expires 2027-06-02, so it is not a
+  Let's Encrypt certificate; who renews it, and how, is to confirm with IT.
 
 **Release area** (written by `scripts/publish_site.sh`, read by
 `infra/vm/pull_site.sh`):
@@ -172,12 +174,20 @@ clone, not a fresh worktree. It writes `site/_production.yml` plus
 `--profile production` (`site/_quarto-production.yml`), and restores
 `_variables.yml` on exit.
 
-**Status 2026-12-01:** rollout step 2 (§6) tested on HPC and the VM.
-`infra/vm/setup.sh` was run on the VM. It installed the repo `cmip.conf`
-(the VM copy had the CSP header commented out for a test; the repo version
-adds `font-src 'self' data:`) and the current `pull_site.sh`. A production
-build from `build_site.sbatch` was pulled to staging under `HOLD`, promoted
-by hand, and rolled back and forward again. `HOLD` stays until step 6.
+**Status 2026-12-01:** rollout step 2 (§6) done on HPC and the VM.
+`infra/vm/setup.sh` installed the repo `cmip.conf` (the VM copy had the CSP
+header commented out for a test; the repo version adds `font-src 'self'
+data:`) and the current `pull_site.sh`. `build_site.sbatch` published
+20261201T155519Z (commit 3f12839, `catalog_version` 2026-11-20 from the
+newest live CSV). The VM pulled it to staging and kept `current` under
+`HOLD`, pruned the oldest release, and kept the live one. Promoted by hand,
+rolled back to 20261124T171922Z and promoted again. §8 checks from a WHOI
+workstation passed: http redirect, pages, a real `.nc` download with a
+range request (206), no compression, listings and non-`.nc` refused,
+traversal refused, catalog not reachable, HSTS, `nosniff`,
+`Referrer-Policy`, CSP as in the repo, HTML cache, and Browse loads only
+local scripts. Not checked: rate limits, off-site access, CSP errors in a
+browser console. `HOLD` stays until step 6.
 
 ## 5. VM (Ubuntu 24.04+)
 
@@ -225,9 +235,11 @@ audience, and give external users an HTTPS catalog instead of the prefix swap.
 
 ### 5.4 TLS
 
-Answered (IT-9): a Let's Encrypt certificate exists in
-`/etc/letsencrypt/live/cmip.whoi.edu/` (`infra/apache/cmip.conf` uses it).
-Check that `certbot renew --dry-run` passes and a deploy hook reloads Apache.
+A certificate is installed in `/etc/letsencrypt/live/cmip.whoi.edu/`
+(`infra/apache/cmip.conf` uses it). Checked 2026-12-01: the served
+certificate is issued by SSL.com and expires 2027-06-02, not Let's Encrypt,
+so `certbot` renewal does not apply. Open (IT-9): who renews it before
+expiry, and that Apache is reloaded after.
 
 ## 6. Rollout
 

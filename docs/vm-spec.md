@@ -16,7 +16,7 @@ runs Apache and rsync.
 | # | Question | ID |
 |---|---|---|
 | 1 | Who owns and patches the VM? Is config management (Puppet, Ansible, Salt) already in use, and should our settings go through it? | IT-8 |
-| 2 | TLS: answered. A Let's Encrypt certificate is in `/etc/letsencrypt/live/cmip.whoi.edu/`. Confirm renewal works and reloads Apache. | IT-9 |
+| 2 | TLS: a certificate is installed in `/etc/letsencrypt/live/cmip.whoi.edu/`. The served one is issued by SSL.com and expires 2027-06-02 (checked 2026-12-01), so it is not Let's Encrypt. Who renews it, and does renewal reload Apache? | IT-9 |
 | 3 | Can the VM mount VAST read-only (NFS export or other)? Export host and path: **TBD** | |
 | 4 | SMB share name for user laptops (maps to the data directory): **TBD** | |
 | 5 | Public or WHOI-only access, and WHOI IP ranges or SSO if restricted | PI-4 |

@@ -112,8 +112,11 @@ and restores it when it exits. If a job was killed, check
   (`$HOME/opt/quarto`), and in `site/README.md`, `site/_quarto.yml` and
   `site/vendor/vendor.yml` comments. Recheck the OJS library versions in
   `browse.qmd`, then `uv run scripts/vendor_js.py --update`.
-- **Certificate:** Let's Encrypt in `/etc/letsencrypt/live/cmip.whoi.edu/`
-  (IT-9). Check that `certbot renew --dry-run` passes and reloads Apache.
+- **Certificate:** read from `/etc/letsencrypt/live/cmip.whoi.edu/`, but
+  issued by SSL.com (expires 2027-06-02; checked 2026-12-01), so it does not
+  renew itself. Who renews it is open (IT-9). Check the expiry with
+  `echo | openssl s_client -connect cmip.whoi.edu:443 2>/dev/null | openssl x509 -noout -enddate`;
+  after a new certificate, `sudo apachectl configtest && sudo systemctl reload apache2`.
 - **VM config:** edit under `infra/`, merge (CI runs `infra/apache/ci_test.sh`
   on the Apache config), update a checkout on the VM, then
   `sudo infra/vm/setup.sh`.
