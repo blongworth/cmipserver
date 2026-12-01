@@ -237,12 +237,16 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
 - [x] `CAS-ESM2-0` repaired in place (2026-11-30): 33 empties re-downloaded,
   quarantined and replaced; `check_nc` 33/33 ok (`audit-findings.md`).
 - [ ] Rebuild, check and promote `whoi_cmip6` so the catalog picks up the
-  repaired CAS-ESM2-0 files.
-- [ ] Next `check_esgf.py --issues`: `SAM0-UNICON`, `EC-Earth3-CC`, the
+  repaired CAS-ESM2-0 and SAM0-UNICON files (and the 71 new ones, which need
+  a rescan of `CMIP/SNU/SAM0-UNICON` first).
+- [x] `SAM0-UNICON` repaired (2026-11-30): 44 empties replaced, 71 missing
+  files added (piControl `tasmax`, 1pctCO2 `sos`) via ORNL/ANL replicas;
+  `check_nc` 14,623/14,623 ok (`audit-findings.md`).
+- [ ] Next `check_esgf.py --issues`: `EC-Earth3-CC`, the
   gap/overlap source_ids, then the whole store (version map for every `1/`
   dir).
 - [ ] Commit the repair manifests from hydra
-  (`manifests/repairs/2026-11-30-*.yaml`, `manifests/moves/2026-11-30-cas.yaml`).
+  (`manifests/repairs/2026-11-30-*.yaml`, `manifests/moves/2026-11-30-{cas,sam0}.yaml`).
 - [x] Replica URL fallback in `download_esgf` (built 2026-11-30, after the
   SAM0-UNICON batch failed on an unreachable SNU data node): `urls` in
   `esgf_files`, `mirrors` in redownload actions, tried in order, a host that

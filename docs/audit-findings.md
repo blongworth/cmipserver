@@ -298,7 +298,7 @@ are in ESGF's version, so upstream).
   `manifests/moves/2026-11-30-cas.yaml`.
 - Not touched: the 145 `CAS-ESM2-0` ScenarioMIP files.
 
-### ESGF repair: SAM0-UNICON (2026-11-30, in progress)
+### ESGF repair: SAM0-UNICON (2026-11-30, done)
 `check_esgf --issues` (16 datasets, 0 errors): 3,492 files `match`, 44
 empties `size_mismatch`; version map 4 `all_empty`, 12 `single`; 71 files
 missing locally (piControl `Amon/tasmax` 63, including the 9 missing since
@@ -313,6 +313,19 @@ unreachable. ESGF lists replicas of every file at ORNL, ANL and DIAS. Built
 the replica fallback the same day (`mirrors` in the repair manifest); to
 re-run: `check_esgf` without `--compare-only` (rebuilds `esgf_files` with
 `urls` from the cache, no new queries), `plan_repairs`, `download_esgf`.
+
+Second download (replica fallback): 115 `downloaded`, size and SHA256
+verified, from ORNL (53) and ANL (62); SNU was tried once and skipped.
+Moves: `plan_moves repairs --verify` 159 `planned` (44 quarantine + 44
+install for the empties, 71 installs of missing files); approved
+2026-11-30; applied, done=159, problems=0. Read check (xarray, all files in
+the dir): piControl `Amon/tasmax` 70 files, 0001-01 to 0700-12, 8,400
+monthly steps; 1pctCO2 `Omon/sos` 15 files, 1850-01 to 1999-12, 1,800
+steps: both complete and continuous, matching ESGF. `check_nc` on the
+`CMIP__SNU` shard: 14,623 of 14,623 `ok` (includes the 44 replaced files;
+the 71 new ones are not in the L4 scan, covered by the read check). Records:
+`runs/2026-11-30_esgf_sam0/` on hydra, `manifests/repairs/2026-11-30-sam0.yaml`,
+`manifests/moves/2026-11-30-sam0.yaml`.
 
 ### Zero-byte files: 14,462 (open, Phase B repair worklist)
 2.0% of 732,134 files are 0 bytes (`nc_status = empty`): `EC-Earth3-CC` 14,378,
