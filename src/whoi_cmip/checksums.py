@@ -125,7 +125,7 @@ def verify(
     candidates: pl.DataFrame, out_path: str | os.PathLike, batch_rows: int = 1000
 ) -> dict:
     """Hash every candidate and write ``out_path``. Never modifies files."""
-    from whoi_cmip_reorg_code.scan import BatchWriter
+    from whoi_cmip.scan import BatchWriter
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)

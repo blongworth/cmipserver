@@ -37,7 +37,7 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.esgf import (
+from whoi_cmip.esgf import (
     CachedFetcher,
     Fetcher,
     RequestsFetcher,

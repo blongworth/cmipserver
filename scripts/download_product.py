@@ -24,14 +24,14 @@ from dataclasses import asdict
 
 import polars as pl
 
-from whoi_cmip_reorg_code.download import (
+from whoi_cmip.download import (
     DEFAULT_PROTECTED,
     Opener,
     requests_opener,
     run,
 )
-from whoi_cmip_reorg_code.manifest import FetchManifest, load
-from whoi_cmip_reorg_code.products import check_fetched
+from whoi_cmip.manifest import FetchManifest, load
+from whoi_cmip.products import check_fetched
 
 LOG_SCHEMA = {
     "drs_rel_path": pl.String,

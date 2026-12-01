@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import polars as pl
 
-from whoi_cmip_reorg_code import drs
+from whoi_cmip import drs
 
 COLLECTIONS = ("cmip6", "reanalysis", "ocean_reanalysis", "observations")
 

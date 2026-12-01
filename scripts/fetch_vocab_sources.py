@@ -1,7 +1,7 @@
 """Fetch the official vocabularies and snapshot them in vocab/sources/.
 
 Needs network; run where there is some (not a Slurm job). Fetches the pinned
-versions, parses them (``whoi_cmip_reorg_code.vocab_sources``) and prints a
+versions, parses them (``whoi_cmip.vocab_sources``) and prints a
 summary. Writes the CSV snapshots and SOURCES.yaml only with --write; commit
 them, so the HPC build reads them without network.
 
@@ -28,14 +28,14 @@ from pathlib import Path
 import requests
 import yaml
 
-from whoi_cmip_reorg_code import vocab_sources as vs
+from whoi_cmip import vocab_sources as vs
 
 CMOR_REPO = "PCMDI/cmip6-cmor-tables"
 CMOR_URL = "https://github.com/{repo}/archive/refs/tags/{tag}.tar.gz"
 ECMWF_API = "https://codes.ecmwf.int/parameter-database/api/v1"
 CF_URL = "https://cfconventions.org/Data/cf-standard-names/{v}/src/cf-standard-name-table.xml"
 TIMEOUT = 120
-UA = {"User-Agent": "whoi-cmip-reorg-code vocabulary fetch"}
+UA = {"User-Agent": "whoi-cmip vocabulary fetch"}
 
 
 def _get(url: str, **kw) -> requests.Response:

@@ -20,13 +20,13 @@ from dataclasses import asdict
 
 import polars as pl
 
-from whoi_cmip_reorg_code.download import (
+from whoi_cmip.download import (
     DEFAULT_PROTECTED,
     Opener,
     requests_opener,
     run,
 )
-from whoi_cmip_reorg_code.manifest import RepairManifest, load
+from whoi_cmip.manifest import RepairManifest, load
 
 
 def main(argv: list[str] | None = None, opener: Opener | None = None) -> int:

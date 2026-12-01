@@ -5,7 +5,7 @@ import pytest
 import scan_holdings
 import summarize_scan
 
-from whoi_cmip_reorg_code.scan import ROOT_FILES_SHARD, list_shards, scan
+from whoi_cmip.scan import ROOT_FILES_SHARD, list_shards, scan
 
 FN = "tas_Amon_CESM2_historical_r1i1p1f1_gn_185001-201412.nc"
 DRS_DIR = "CMIP/NCAR/CESM2/historical/r1i1p1f1/Amon/tas/gn/v20190308"

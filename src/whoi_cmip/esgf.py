@@ -75,7 +75,7 @@ class RequestsFetcher:
         import requests
 
         self.session = requests.Session()
-        self.session.headers["User-Agent"] = "whoi-cmip-reorg-code (esgf inventory)"
+        self.session.headers["User-Agent"] = "whoi-cmip (esgf inventory)"
         self.timeout = timeout
         self.retries = retries
 

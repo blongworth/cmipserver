@@ -28,7 +28,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from whoi_cmip_reorg_code import drs
+from whoi_cmip import drs
 
 CMIP6_SELECTOR_FACETS = drs.DRS_DIR_FACETS  # activity_id ... version
 

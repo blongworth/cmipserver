@@ -41,8 +41,8 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code import products
-from whoi_cmip_reorg_code.manifest import FetchManifest, ProductManifest, dump, load
+from whoi_cmip import products
+from whoi_cmip.manifest import FetchManifest, ProductManifest, dump, load
 
 
 def report_md(m: ProductManifest, status: pl.DataFrame, v: str, args) -> str:

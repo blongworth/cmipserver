@@ -37,14 +37,14 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.manifest import (
+from whoi_cmip.manifest import (
     FetchManifest,
     MoveManifest,
     RepairManifest,
     dump,
     load,
 )
-from whoi_cmip_reorg_code.moves import (
+from whoi_cmip.moves import (
     plan_install_moves,
     plan_relocate,
     plan_reorg,

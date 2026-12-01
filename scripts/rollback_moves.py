@@ -14,7 +14,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from whoi_cmip_reorg_code.movelog import MoveError, MoveLog, plan_rollback, rollback
+from whoi_cmip.movelog import MoveError, MoveLog, plan_rollback, rollback
 
 
 def main(argv: list[str] | None = None) -> int:

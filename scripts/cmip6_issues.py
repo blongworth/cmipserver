@@ -20,7 +20,7 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.issues import cmip6_issues, summary_markdown
+from whoi_cmip.issues import cmip6_issues, summary_markdown
 
 
 def _glob(d: str, pattern: str) -> list[Path]:

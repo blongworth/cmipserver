@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from whoi_cmip_reorg_code.manifest import (
+from whoi_cmip.manifest import (
     CatalogsManifest,
     CoreManifest,
     Move,

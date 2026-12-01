@@ -1,7 +1,7 @@
 import cmip6_issues
 import polars as pl
 
-from whoi_cmip_reorg_code.issues import cmip6_issues as issues_of
+from whoi_cmip.issues import cmip6_issues as issues_of
 
 
 def test_messy_issues(messy_scan, audit, tmp_path, messy_store):

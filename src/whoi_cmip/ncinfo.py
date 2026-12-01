@@ -25,7 +25,7 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code import drs
+from whoi_cmip import drs
 
 # Files are opened read-only. HDF5 file locking fails on VAST/NFS mounts and
 # makes good files report ``header_error``. Must be set before HDF5 loads
@@ -461,7 +461,7 @@ def check_files(
 ) -> dict:
     """Run ``check_file`` over ``files`` (path, rel_path, size_bytes) and write
     ``out_path`` parquet. Returns counts by status."""
-    from whoi_cmip_reorg_code.scan import BatchWriter
+    from whoi_cmip.scan import BatchWriter
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)

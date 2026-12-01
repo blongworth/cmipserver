@@ -34,9 +34,9 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA, VOCAB_SCHEMA
-from whoi_cmip_reorg_code.manifest import CatalogsManifest, load
-from whoi_cmip_reorg_code.vocab import catalog_keys, missing_keys
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA, VOCAB_SCHEMA
+from whoi_cmip.manifest import CatalogsManifest, load
+from whoi_cmip.vocab import catalog_keys, missing_keys
 
 # Sample datasets are opened read-only. HDF5 file locking fails on VAST/NFS and
 # makes good files fail to open. Must be set before HDF5 loads (lazy imports).

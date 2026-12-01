@@ -24,7 +24,7 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.checksums import select_candidates, shard, verify
+from whoi_cmip.checksums import select_candidates, shard, verify
 
 
 def _scan_dir(d: str | None, pattern: str) -> pl.LazyFrame | None:

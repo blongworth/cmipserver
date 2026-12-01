@@ -2,14 +2,14 @@ import find_gaps
 import polars as pl
 import pytest
 
-from whoi_cmip_reorg_code import gaps
-from whoi_cmip_reorg_code.gaps import core_gaps, partial_coverage, successors
-from whoi_cmip_reorg_code.manifest import CoreManifest
+from whoi_cmip import gaps
+from whoi_cmip.gaps import core_gaps, partial_coverage, successors
+from whoi_cmip.manifest import CoreManifest
 
 
 def holdings(names, dir_="CMIP/NCAR/CESM2/historical/r1i1p1f1/Amon/tas/gn/v1"):
     """Minimal holdings rows built from filenames (via the real scanner logic)."""
-    from whoi_cmip_reorg_code import drs
+    from whoi_cmip import drs
 
     rows = []
     for n in names:

@@ -2,7 +2,7 @@ import check_nc
 import polars as pl
 import pytest
 
-from whoi_cmip_reorg_code.ncinfo import NCINFO_SCHEMA, check_file, hdf5_eof
+from whoi_cmip.ncinfo import NCINFO_SCHEMA, check_file, hdf5_eof
 
 
 @pytest.mark.parametrize(

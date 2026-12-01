@@ -15,8 +15,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from whoi_cmip_reorg_code.manifest import MoveManifest, load
-from whoi_cmip_reorg_code.movelog import MoveError, MoveLog, apply, check
+from whoi_cmip.manifest import MoveManifest, load
+from whoi_cmip.movelog import MoveError, MoveLog, apply, check
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -23,8 +23,8 @@ config), **M.3** (CI checks). Also prepares **5.11** (versioning text and
 
 ## Deviations from the plan
 
-1. **Package name.** Kept `src/whoi_cmip_reorg_code/` (the plan says
-   `src/cmipserver/`). The schema is `whoi_cmip_reorg_code/catalog_schema.py`,
+1. **Package name.** Kept `src/whoi_cmip/` (the plan says
+   `src/cmipserver/`). The schema is `whoi_cmip/catalog_schema.py`,
    not `manifests/catalog_schema.yaml`. It reuses `drs.DRS_DIR_FACETS`.
 2. **Extra catalog columns: `master_id` and `size_bytes`.** intake-esm rejects
    groupby columns that are partly null, and CMIP6 facets are null on

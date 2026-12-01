@@ -23,7 +23,7 @@ import os
 import sys
 import time
 
-from whoi_cmip_reorg_code.scan import list_shards, peak_rss_mb, scan
+from whoi_cmip.scan import list_shards, peak_rss_mb, scan
 
 
 def main(argv: list[str] | None = None) -> int:

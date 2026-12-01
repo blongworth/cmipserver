@@ -35,9 +35,9 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.catalog import cmip6, generic, reanalysis
-from whoi_cmip_reorg_code.catalog.io import write_catalog
-from whoi_cmip_reorg_code.manifest import CatalogsManifest, ProductManifest, load
+from whoi_cmip.catalog import cmip6, generic, reanalysis
+from whoi_cmip.catalog.io import write_catalog
+from whoi_cmip.manifest import CatalogsManifest, ProductManifest, load
 
 
 def main(argv: list[str] | None = None) -> int:

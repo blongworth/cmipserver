@@ -44,10 +44,10 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.catalog.io import INVALID_SCHEMA
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA, master_id_expr
-from whoi_cmip_reorg_code.gaps import dataset_dir_expr, header_gaps
-from whoi_cmip_reorg_code.manifest import Product
+from whoi_cmip.catalog.io import INVALID_SCHEMA
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA, master_id_expr
+from whoi_cmip.gaps import dataset_dir_expr, header_gaps
+from whoi_cmip.manifest import Product
 
 CRAWL_DEPTH = 10
 DEFAULT_VERSION = "1"

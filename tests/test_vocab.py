@@ -13,10 +13,10 @@ import scan_var_attrs
 import summarize_catalog
 import xarray as xr
 
-from whoi_cmip_reorg_code import vocab
-from whoi_cmip_reorg_code import vocab_sources as vs
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA, VOCAB_SCHEMA
-from whoi_cmip_reorg_code.ncinfo import var_attrs
+from whoi_cmip import vocab
+from whoi_cmip import vocab_sources as vs
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA, VOCAB_SCHEMA
+from whoi_cmip.ncinfo import var_attrs
 
 ROOT = "/proj/cmip6/data"
 

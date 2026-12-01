@@ -20,19 +20,19 @@ import yaml
 from pydantic import ValidationError
 from test_download import FakeServer
 
-from whoi_cmip_reorg_code import products
-from whoi_cmip_reorg_code.catalog import reanalysis
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA
-from whoi_cmip_reorg_code.download import run
-from whoi_cmip_reorg_code.manifest import (
+from whoi_cmip import products
+from whoi_cmip.catalog import reanalysis
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA
+from whoi_cmip.download import run
+from whoi_cmip.manifest import (
     FetchItem,
     FetchManifest,
     MoveManifest,
     ProductManifest,
     load,
 )
-from whoi_cmip_reorg_code.movelog import MoveLog, apply
-from whoi_cmip_reorg_code.moves import plan_install_moves
+from whoi_cmip.movelog import MoveLog, apply
+from whoi_cmip.moves import plan_install_moves
 
 REPO = Path(__file__).resolve().parents[1]
 BASE = "https://example.test/20CR/"
@@ -232,7 +232,7 @@ def test_fetch_item_needs_verification():
 
 
 def test_catalogs_spec_rule():
-    from whoi_cmip_reorg_code.manifest import Product
+    from whoi_cmip.manifest import Product
 
     base = {"name": "x", "root": "/r", "output": "o"}
     with pytest.raises(ValidationError, match="spec"):
@@ -650,7 +650,7 @@ def test_end_to_end(spec, payloads, tmp_path, capsys):
 
 
 def test_repo_catalogs_spec_resolves():
-    from whoi_cmip_reorg_code.manifest import CatalogsManifest
+    from whoi_cmip.manifest import CatalogsManifest
 
     cm = load(REPO / "manifests/catalogs.yaml", CatalogsManifest)
     for p in cm.products:
@@ -662,7 +662,7 @@ def test_large_download_suggests_slurm(spec, payloads, tmp_path, capsys, monkeyp
     fm = _fetch(spec, payloads, tmp_path)
     fm.items[0].size_bytes = 6 * 10**9
     path = tmp_path / "fetch.yaml"
-    from whoi_cmip_reorg_code.manifest import dump
+    from whoi_cmip.manifest import dump
 
     dump(fm, path)
     args = ["--fetch", str(path), "--staging-root", str(tmp_path / "stage")]

@@ -1,4 +1,4 @@
-# ERA5 as held on the store (schema: whoi_cmip_reorg_code.manifest.ProductManifest).
+# ERA5 as held on the store (schema: whoi_cmip.manifest.ProductManifest).
 # Catalog-only (no source): files were fetched by several people with the CDS
 # scripts in /proj/cmip6/data/era5/download-scripts; nothing here is planned or
 # downloaded. Catalogued in place under the root in catalogs.yaml

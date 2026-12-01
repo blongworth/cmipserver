@@ -2528,7 +2528,7 @@ wheels = [
 ]
 
 [[package]]
-name = "whoi-cmip-reorg-code"
+name = "whoi-cmip"
 version = "0.1.0"
 source = { editable = "." }
 default-groups = ["dev", "site"]

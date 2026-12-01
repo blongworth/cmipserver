@@ -19,8 +19,8 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.manifest import RepairManifest, dump
-from whoi_cmip_reorg_code.repairs import plan, summary_markdown
+from whoi_cmip.manifest import RepairManifest, dump
+from whoi_cmip.repairs import plan, summary_markdown
 
 
 def _read(d: str | None, pattern: str) -> pl.DataFrame | None:

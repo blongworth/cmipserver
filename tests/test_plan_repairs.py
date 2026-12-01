@@ -1,9 +1,9 @@
 import polars as pl
 from conftest import EMP, HUS, TAS, TS, esgf_frames, numeric_holdings
 
-from whoi_cmip_reorg_code.esgf import QUERY_FACETS, compare
-from whoi_cmip_reorg_code.manifest import RepairManifest, load
-from whoi_cmip_reorg_code.repairs import plan
+from whoi_cmip.esgf import QUERY_FACETS, compare
+from whoi_cmip.manifest import RepairManifest, load
+from whoi_cmip.repairs import plan
 
 DRS = "CMIP/NCAR/CESM2/historical/r1i1p1f1"
 

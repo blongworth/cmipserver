@@ -3,8 +3,8 @@ import polars as pl
 import pytest
 from conftest import fname
 
-from whoi_cmip_reorg_code.download import run
-from whoi_cmip_reorg_code.manifest import RepairManifest, load
+from whoi_cmip.download import run
+from whoi_cmip.manifest import RepairManifest, load
 
 
 class FakeServer:

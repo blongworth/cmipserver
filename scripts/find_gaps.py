@@ -25,14 +25,14 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.gaps import (
+from whoi_cmip.gaps import (
     core_gaps,
     dataset_dir_expr,
     find_gaps,
     header_gaps,
     partial_coverage,
 )
-from whoi_cmip_reorg_code.manifest import CoreManifest, load
+from whoi_cmip.manifest import CoreManifest, load
 
 
 def main(argv: list[str] | None = None) -> int:

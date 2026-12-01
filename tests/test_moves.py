@@ -11,10 +11,10 @@ import pytest
 import rollback_moves
 from test_download import FakeServer
 
-from whoi_cmip_reorg_code.manifest import Move, MoveManifest, dump, load
-from whoi_cmip_reorg_code.movelog import MoveError, MoveLog, apply, rollback
-from whoi_cmip_reorg_code.moves import plan_reorg
-from whoi_cmip_reorg_code.ncinfo import check_file
+from whoi_cmip.manifest import Move, MoveManifest, dump, load
+from whoi_cmip.movelog import MoveError, MoveLog, apply, rollback
+from whoi_cmip.moves import plan_reorg
+from whoi_cmip.ncinfo import check_file
 
 
 def tree_state(root: Path) -> dict:
@@ -190,7 +190,7 @@ def test_repair_flow_end_to_end(audit, fake_esgf, messy_store, messy_copy, tmp_p
     """download -> plan_moves repairs -> approve -> apply -> rollback."""
     root = messy_copy.root
     # repairs.yaml points at the shared messy_store; retarget local paths
-    from whoi_cmip_reorg_code.manifest import RepairManifest
+    from whoi_cmip.manifest import RepairManifest
 
     rep = load(audit / "repairs.yaml", RepairManifest)
     shared = str(messy_store.root)
@@ -257,7 +257,7 @@ def test_repair_flow_end_to_end(audit, fake_esgf, messy_store, messy_copy, tmp_p
 def test_plan_reorg(tmp_path):
     from conftest import write_nc
 
-    from whoi_cmip_reorg_code.scan import scan
+    from whoi_cmip.scan import scan
 
     root = tmp_path / "cmip6"
     fn = "tas_Amon_CESM2_historical_r1i1p1f1_gn_185001-185012.nc"
@@ -428,8 +428,8 @@ def test_reused_inode_is_not_taken_as_moved_file(tree, tmp_path, monkeypatch):
 
 
 def test_relocate_native_tree(tmp_path):
-    from whoi_cmip_reorg_code.moves import plan_relocate
-    from whoi_cmip_reorg_code.scan import scan
+    from whoi_cmip.moves import plan_relocate
+    from whoi_cmip.scan import scan
 
     root = tmp_path / "data" / "cmip6"
     lens = root / "CMIP" / "NCAR" / "LENS" / "diatChl"
@@ -477,8 +477,8 @@ def test_relocate_native_tree(tmp_path):
 
 
 def test_repair_moves_quarantine_only(tree, tmp_path):
-    from whoi_cmip_reorg_code.manifest import RepairAction, RepairManifest
-    from whoi_cmip_reorg_code.moves import plan_repair_moves
+    from whoi_cmip.manifest import RepairAction, RepairManifest
+    from whoi_cmip.moves import plan_repair_moves
 
     f = tree / "a" / "f2.nc"
     rep = RepairManifest(

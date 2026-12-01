@@ -26,8 +26,8 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code import ncinfo
-from whoi_cmip_reorg_code.catalog_schema import (
+from whoi_cmip import ncinfo
+from whoi_cmip.catalog_schema import (
     DEFAULT_DATA_ROOT,
     VOCAB_KEYS,
     VOCAB_SCHEMA,

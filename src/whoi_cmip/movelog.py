@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from whoi_cmip_reorg_code.manifest import MoveManifest
+from whoi_cmip.manifest import MoveManifest
 
 
 class MoveError(RuntimeError):

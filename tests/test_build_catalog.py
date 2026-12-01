@@ -7,8 +7,8 @@ import intake
 import polars as pl
 import pytest
 
-from whoi_cmip_reorg_code.catalog import cmip6
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA
+from whoi_cmip.catalog import cmip6
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA
 
 GOOD = [
     "good_0",

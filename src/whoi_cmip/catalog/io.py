@@ -8,7 +8,7 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA, master_id_expr
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA, master_id_expr
 
 INVALID_SCHEMA = {"path": pl.String, "reason": pl.String}
 

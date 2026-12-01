@@ -37,7 +37,7 @@ from pathlib import Path
 import polars as pl
 from summarize_catalog import product_info
 
-from whoi_cmip_reorg_code.catalog_schema import DEFAULT_DATA_ROOT
+from whoi_cmip.catalog_schema import DEFAULT_DATA_ROOT
 
 TB = 1e12
 

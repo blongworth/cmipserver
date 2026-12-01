@@ -1,4 +1,4 @@
-# Reanalysis product manifest (schema: whoi_cmip_reorg_code.manifest.ProductManifest).
+# Reanalysis product manifest (schema: whoi_cmip.manifest.ProductManifest).
 # plan_product.py expands it into expected files, lists the remote, and writes a
 # fetch manifest of what the store is missing. The catalog builder
 # (catalogs.yaml, builder: reanalysis) matches store paths against the same groups.

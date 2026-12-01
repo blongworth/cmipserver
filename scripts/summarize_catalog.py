@@ -43,7 +43,7 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.catalog_schema import (
+from whoi_cmip.catalog_schema import (
     CATALOG_SCHEMA,
     DATASET_KEYS,
     DEFAULT_DATA_ROOT,
@@ -51,7 +51,7 @@ from whoi_cmip_reorg_code.catalog_schema import (
     VOCAB_SCHEMA,
     dataset_id_expr,
 )
-from whoi_cmip_reorg_code.manifest import CatalogsManifest, ProductManifest, load
+from whoi_cmip.manifest import CatalogsManifest, ProductManifest, load
 
 GB = 1e9
 # Catalog names (CSV stem, which is also the descriptor id) of synthetic catalogs.

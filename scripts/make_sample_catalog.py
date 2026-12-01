@@ -24,8 +24,8 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.catalog import io as catalog_io
-from whoi_cmip_reorg_code.catalog_schema import (
+from whoi_cmip.catalog import io as catalog_io
+from whoi_cmip.catalog_schema import (
     CATALOG_SCHEMA,
     CMIP6_FACETS,
     DEFAULT_DATA_ROOT,

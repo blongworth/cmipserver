@@ -198,7 +198,7 @@ def messy_copy(messy_store, tmp_path) -> MessyStore:
 @pytest.fixture(scope="session")
 def messy_scan(messy_store, tmp_path_factory) -> Path:
     """``scan`` output dir (holdings_all.parquet) for ``messy_store``."""
-    from whoi_cmip_reorg_code.scan import scan
+    from whoi_cmip.scan import scan
 
     out = tmp_path_factory.mktemp("messy_scan")
     scan(messy_store.root, out)
@@ -486,7 +486,7 @@ def numeric_holdings(rows):
 
 def esgf_frames(versions):
     """versions: (variable_id, version, latest, [(name, size, sha)])."""
-    from whoi_cmip_reorg_code.esgf import dataset_records, file_records
+    from whoi_cmip.esgf import dataset_records, file_records
 
     ds, fs = [], []
     for var, ver, latest, files in versions:
@@ -539,6 +539,6 @@ def numeric_compare():
             ("tauu", "v20200101", True, [("e1.nc", 100, "n1"), ("e3.nc", 300, "n3")]),
         ]
     )
-    from whoi_cmip_reorg_code.esgf import compare
+    from whoi_cmip.esgf import compare
 
     return compare(holdings, ds.unique(), fs)

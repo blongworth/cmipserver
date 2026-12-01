@@ -12,9 +12,9 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code import drs
-from whoi_cmip_reorg_code.catalog.io import INVALID_SCHEMA, from_builder
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA
+from whoi_cmip import drs
+from whoi_cmip.catalog.io import INVALID_SCHEMA, from_builder
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA
 
 
 def parse_cmip6(path: str, drs_root: str) -> dict:

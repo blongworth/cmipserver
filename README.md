@@ -1,4 +1,4 @@
-# whoi-cmip-reorg-code
+# whoi-cmip
 
 Tools for inventorying and reorganizing the WHOI CMIP6 holdings.
 
@@ -21,7 +21,7 @@ uv run scripts/summarize_scan.py --scan scan/ --out inventory/ --csv
 
 `holdings_<shard>.parquet` has one row per file or symlink (symlinks are never
 followed): stats, link info, CMIP6 facets parsed from the filename/path
-(`whoi_cmip_reorg_code.drs`), and `drs_status`, which is the first failing check
+(`whoi_cmip.drs`), and `drs_status`, which is the first failing check
 of `not_nc` → `bad_filename` → `wrong_depth` → `bad_version_dir` →
 `path_filename_mismatch` → `ok`.
 

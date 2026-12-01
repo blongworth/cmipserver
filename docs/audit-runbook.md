@@ -46,7 +46,7 @@ export UV_LINK_MODE=copy   # cache and repo on different filesystems: copy, don'
 SH
 source ~/.bashrc && uv --version
 
-git clone <repo url> whoi-cmip-reorg-code && cd whoi-cmip-reorg-code
+git clone <repo url> whoi-cmip && cd whoi-cmip
 uv sync          # login node: fetches Python 3.14 and packages into .venv
 ```
 
@@ -347,7 +347,7 @@ sbatch slurm/build_site.sbatch
 
 `whoi_cmip_vocabulary.csv` defines every catalogued variable (long name, CF
 standard name, units, description). It ships next to the catalogs in
-`catalog/live` (`src/whoi_cmip_reorg_code/vocab.py`). Definitions come from
+`catalog/live` (`src/whoi_cmip/vocab.py`). Definitions come from
 the official vocabulary where there is one (CMIP6 CMOR tables, ECMWF
 parameter database), else from the NetCDF attributes of one sampled file per
 variable key. The official vocabularies are committed snapshots in

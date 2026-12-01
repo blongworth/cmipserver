@@ -3,7 +3,7 @@
 Code for reorganizing and cataloguing the WHOI CMIP6 holdings on VAST
 (`/proj/cmip6`), and the static Quarto site for `cmip.whoi.edu` (in `site/`).
 
-- Library: `src/whoi_cmip_reorg_code/` (`drs.py` is the DRS/facet source of
+- Library: `src/whoi_cmip/` (`drs.py` is the DRS/facet source of
   truth; `catalog_schema.py` defines catalog and site-summary columns).
 - Scripts: `scripts/` (holdings scan, sample catalog, site summary).
 - Site: `site/` is its own Quarto project. Plan: `docs/static-site-plan.md`

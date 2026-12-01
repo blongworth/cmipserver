@@ -1,4 +1,4 @@
-# Required datasets (schema: whoi_cmip_reorg_code.manifest.CoreManifest).
+# Required datasets (schema: whoi_cmip.manifest.CoreManifest).
 #
 # Each requirement is the cartesian product of its facet values; facets left
 # out match anything. find_gaps.py --core reports every expanded combination

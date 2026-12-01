@@ -22,9 +22,9 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.catalog.io import INVALID_SCHEMA, from_builder
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA
-from whoi_cmip_reorg_code.manifest import (
+from whoi_cmip.catalog.io import INVALID_SCHEMA, from_builder
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA
+from whoi_cmip.manifest import (
     DATE_DIRECTIVES,
     ProductGroup,
     ProductManifest,

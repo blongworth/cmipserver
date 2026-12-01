@@ -1,4 +1,4 @@
-# Products to catalog (schema: whoi_cmip_reorg_code.manifest.CatalogsManifest).
+# Products to catalog (schema: whoi_cmip.manifest.CatalogsManifest).
 # build_catalog.py --manifest manifests/catalogs.yaml builds every enabled one.
 #
 # root: the DRS root (the directory holding activity_id dirs). Data lives in

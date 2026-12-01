@@ -29,13 +29,13 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code import vocab
-from whoi_cmip_reorg_code.catalog_schema import (
+from whoi_cmip import vocab
+from whoi_cmip.catalog_schema import (
     CATALOG_SCHEMA,
     DEFAULT_DATA_ROOT,
     VOCAB_NAME,
 )
-from whoi_cmip_reorg_code.vocab_sources import read_sources
+from whoi_cmip.vocab_sources import read_sources
 
 
 def main(argv: list[str] | None = None) -> int:

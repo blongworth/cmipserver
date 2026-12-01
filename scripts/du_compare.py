@@ -32,8 +32,8 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.catalog_schema import DEFAULT_DATA_ROOT
-from whoi_cmip_reorg_code.manifest import CatalogsManifest, load
+from whoi_cmip.catalog_schema import DEFAULT_DATA_ROOT
+from whoi_cmip.manifest import CatalogsManifest, load
 
 GB = 1e9
 GIB = 2**30

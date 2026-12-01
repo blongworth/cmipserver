@@ -31,8 +31,8 @@ from pathlib import Path, PurePosixPath
 from typing import Protocol
 from urllib.parse import urlsplit
 
-from whoi_cmip_reorg_code.checksums import sha256_file
-from whoi_cmip_reorg_code.manifest import FetchManifest, RepairManifest
+from whoi_cmip.checksums import sha256_file
+from whoi_cmip.manifest import FetchManifest, RepairManifest
 
 CHUNK = 8 * 1024 * 1024
 
@@ -77,7 +77,7 @@ def requests_opener(timeout: float = 300.0) -> Opener:
     import requests
 
     s = requests.Session()
-    s.headers["User-Agent"] = "whoi-cmip-reorg-code (repair download)"
+    s.headers["User-Agent"] = "whoi-cmip (repair download)"
 
     def open_(url: str, start: int) -> tuple[Iterator[bytes], bool]:
         headers = {"Range": f"bytes={start}-"} if start else {}

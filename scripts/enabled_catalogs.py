@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import argparse
 
-from whoi_cmip_reorg_code.manifest import CatalogsManifest, load
+from whoi_cmip.manifest import CatalogsManifest, load
 
 
 def main(argv: list[str] | None = None) -> int:

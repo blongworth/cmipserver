@@ -10,7 +10,7 @@ import summarize_catalog
 import write_site_config
 import yaml
 
-from whoi_cmip_reorg_code.catalog_schema import (
+from whoi_cmip.catalog_schema import (
     CATALOG_SCHEMA,
     DATASET_KEYS,
     SUMMARY_SCHEMA,

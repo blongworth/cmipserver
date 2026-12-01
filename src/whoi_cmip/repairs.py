@@ -32,8 +32,8 @@ from __future__ import annotations
 
 import polars as pl
 
-from whoi_cmip_reorg_code.esgf import QUERY_FACETS
-from whoi_cmip_reorg_code.manifest import RepairAction
+from whoi_cmip.esgf import QUERY_FACETS
+from whoi_cmip.manifest import RepairAction
 
 BAD_NC = ("empty", "not_hdf5_or_nc", "truncated", "header_error", "read_error")
 DRS_ORDER = (

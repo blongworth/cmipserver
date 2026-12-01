@@ -1,6 +1,6 @@
 """Read variable attributes from one sampled file per catalog key.
 
-For the store vocabulary (``whoi_cmip_reorg_code.vocab``). Reads one catalog
+For the store vocabulary (``whoi_cmip.vocab``). Reads one catalog
 CSV, picks one file per (key, frequency) (``vocab.sample_files``), opens each
 read-only and writes <out>/var_attrs_<catalog>.parquet. Only headers are
 read; nothing on the store is changed.
@@ -29,8 +29,8 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA
-from whoi_cmip_reorg_code.vocab import (
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA
+from whoi_cmip.vocab import (
     KEY_COLS,
     VAR_ATTRS_SCHEMA,
     sample_files,

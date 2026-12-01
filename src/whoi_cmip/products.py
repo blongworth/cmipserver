@@ -26,7 +26,7 @@ from typing import Protocol
 
 import polars as pl
 
-from whoi_cmip_reorg_code.manifest import FetchItem, ProductManifest
+from whoi_cmip.manifest import FetchItem, ProductManifest
 
 EXPECTED_SCHEMA = {
     "url": pl.String,
@@ -98,7 +98,7 @@ class HttpRemote:
         import requests
 
         self.s = requests.Session()
-        self.s.headers["User-Agent"] = "whoi-cmip-reorg-code (product listing)"
+        self.s.headers["User-Agent"] = "whoi-cmip (product listing)"
         self.timeout = timeout
 
     def get_text(self, url: str) -> str:
@@ -357,7 +357,7 @@ def check_fetched(path: str | os.PathLike, item) -> str | None:
     variable (and units), with time inside the expected year."""
     import netCDF4
 
-    from whoi_cmip_reorg_code.ncinfo import NC_ERRORS, check_file
+    from whoi_cmip.ncinfo import NC_ERRORS, check_file
 
     row = check_file(path)
     if row["nc_status"] != "ok":

@@ -21,7 +21,7 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code import drs
+from whoi_cmip import drs
 
 ROOT_FILES_SHARD = "_root_files"
 DEFAULT_BATCH_ROWS = 100_000

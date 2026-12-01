@@ -25,8 +25,8 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.ncinfo import check_files, nc_candidates
-from whoi_cmip_reorg_code.scan import holdings_tags, peak_rss_mb, pick_tag
+from whoi_cmip.ncinfo import check_files, nc_candidates
+from whoi_cmip.scan import holdings_tags, peak_rss_mb, pick_tag
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,6 +1,6 @@
 import pytest
 
-from whoi_cmip_reorg_code.drs import drs_check, parse_filename, parse_path_facets
+from whoi_cmip.drs import drs_check, parse_filename, parse_path_facets
 
 FN = "tas_Amon_CESM2_historical_r1i1p1f1_gn_185001-201412.nc"
 DRS = "CMIP/NCAR/CESM2/historical/r1i1p1f1/Amon/tas/gn/v20190308/" + FN

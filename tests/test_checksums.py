@@ -2,7 +2,7 @@ import polars as pl
 import verify_checksums
 from conftest import sha256
 
-from whoi_cmip_reorg_code.checksums import sha256_file, shard
+from whoi_cmip.checksums import sha256_file, shard
 
 
 def test_sha256_file(messy_store):
@@ -11,7 +11,7 @@ def test_sha256_file(messy_store):
 
 
 def test_select_and_hash(messy_store, messy_scan, tmp_path):
-    from whoi_cmip_reorg_code.ncinfo import check_files, nc_candidates
+    from whoi_cmip.ncinfo import check_files, nc_candidates
 
     holdings = pl.scan_parquet(messy_scan / "holdings_all.parquet")
     nci = tmp_path / "ncinfo_all.parquet"
@@ -79,7 +79,7 @@ def test_select_and_hash(messy_store, messy_scan, tmp_path):
 
 
 def test_unreadable_is_recorded(tmp_path):
-    from whoi_cmip_reorg_code.checksums import CANDIDATES_SCHEMA, verify
+    from whoi_cmip.checksums import CANDIDATES_SCHEMA, verify
 
     c = pl.DataFrame(
         [
@@ -108,7 +108,7 @@ def test_shard_partition():
 
 
 def test_select_adds_suspects(messy_store, messy_scan):
-    from whoi_cmip_reorg_code.checksums import select_candidates
+    from whoi_cmip.checksums import select_candidates
 
     issues = pl.LazyFrame(
         {

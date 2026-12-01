@@ -3,7 +3,7 @@ import polars as pl
 import pytest
 from conftest import EMP, ESGF_URL, HUS, PR, TAS, TS, FakeIndex, esgf_docs
 
-from whoi_cmip_reorg_code.esgf import (
+from whoi_cmip.esgf import (
     CachedFetcher,
     compare,
     file_records,
@@ -205,7 +205,7 @@ def test_compare_size_match_preferred_over_latest():
         },
         schema_overrides={"version": pl.String},
     )
-    from whoi_cmip_reorg_code.esgf import dataset_records
+    from whoi_cmip.esgf import dataset_records
 
     facets = {
         "source_id": "S",

@@ -27,8 +27,8 @@ from pathlib import Path
 
 import polars as pl
 
-from whoi_cmip_reorg_code.checksums import sha256_file
-from whoi_cmip_reorg_code.manifest import FetchManifest, Move, RepairManifest
+from whoi_cmip.checksums import sha256_file
+from whoi_cmip.manifest import FetchManifest, Move, RepairManifest
 
 REPORT_SCHEMA = {"src": pl.String, "dst": pl.String, "status": pl.String}
 _BAD_NC = ("empty", "not_hdf5_or_nc", "truncated", "header_error", "read_error")

@@ -31,7 +31,7 @@ from datetime import date
 
 import polars as pl
 
-from whoi_cmip_reorg_code.gaps import find_gaps
+from whoi_cmip.gaps import find_gaps
 
 ISSUE_CLASSES = (
     "broken",

@@ -27,16 +27,16 @@ import summarize_other
 import yaml
 from netCDF4 import Dataset
 
-from whoi_cmip_reorg_code.catalog import generic, reanalysis
-from whoi_cmip_reorg_code.catalog_schema import CATALOG_SCHEMA
-from whoi_cmip_reorg_code.gaps import dataset_dir_expr, header_gaps
-from whoi_cmip_reorg_code.manifest import (
+from whoi_cmip.catalog import generic, reanalysis
+from whoi_cmip.catalog_schema import CATALOG_SCHEMA
+from whoi_cmip.gaps import dataset_dir_expr, header_gaps
+from whoi_cmip.manifest import (
     CatalogsManifest,
     ProductManifest,
     load,
 )
-from whoi_cmip_reorg_code.ncinfo import check_file, check_files
-from whoi_cmip_reorg_code.scan import scan
+from whoi_cmip.ncinfo import check_file, check_files
+from whoi_cmip.scan import scan
 
 
 def write(
