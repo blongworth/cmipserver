@@ -36,9 +36,8 @@ approval, apply (`docs/audit-runbook.md`). Tick items off and date them.
   notebooks executed locally draw their figures with the production CSP and
   no violations. Also: the blog listing no longer loads MathJax (`html-math-method:
   plain`), `catalog.qmd` loads `htl` from `vendor/`, and `infra/apache/cmip.conf`
-  allows `data:` fonts (the OJS runtime's icon font). **To do on the VM:**
-  install the updated `cmip.conf` and reload Apache; then rebuild, publish
-  and pull.
+  allows `data:` fonts (the OJS runtime's icon font). Installed on the VM
+  with `infra/vm/setup.sh`, then rebuilt, published and pulled (2026-12-01).
 - [ ] **Quickstart notebook: set `HDF5_USE_FILE_LOCKING=FALSE`** (and the
   synchronous Dask scheduler for multi-file datasets) in the setup cell, as
   `20crv3.ipynb` does; users on hydra hit "NetCDF: HDF error" otherwise

@@ -145,7 +145,8 @@ on VAST and 7 on the VM.
 **Status 2026-11-16:** `publish_site.sh`, `pull_site.sh`, `smoke_test.sh` and
 the systemd units are written and were tested locally against a fake release
 area (publish, pull, HOLD, promote, rollback, pruning, count mismatch, failed
-smoke test, missing `BUILD_OK`). Not yet run on the VM or HPC. `vendor/` hash
+smoke test, missing `BUILD_OK`). Not yet run on the VM or HPC at the time
+(see 2026-11-17 and 2026-12-01 below). `vendor/` hash
 check in the smoke test is not implemented.
 
 **Status 2026-11-17:** first release (20261117T031034Z) built on HPC with
@@ -170,6 +171,13 @@ clone, not a fresh worktree. It writes `site/_production.yml` plus
 `site/_variables.yml` (`write_site_config.py --production`), renders with
 `--profile production` (`site/_quarto-production.yml`), and restores
 `_variables.yml` on exit.
+
+**Status 2026-12-01:** rollout step 2 (§6) tested on HPC and the VM.
+`infra/vm/setup.sh` was run on the VM. It installed the repo `cmip.conf`
+(the VM copy had the CSP header commented out for a test; the repo version
+adds `font-src 'self' data:`) and the current `pull_site.sh`. A production
+build from `build_site.sbatch` was pulled to staging under `HOLD`, promoted
+by hand, and rolled back and forward again. `HOLD` stays until step 6.
 
 ## 5. VM (Ubuntu 24.04+)
 

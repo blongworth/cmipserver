@@ -85,8 +85,9 @@ runs Apache and rsync.
   (unless a `HOLD` file exists) `current` symlinks.
 - No HPC-to-VM connection or deploy key is needed (IT-10 does not apply).
 - Rollback is one command and sets `HOLD`.
-- Scripts are in this repo under `infra/vm/` (not yet written; see
-  `docs/deploy-plan.md` §4).
+- Scripts are in this repo under `infra/vm/`; `sudo infra/vm/setup.sh`
+  installs them with the Apache config and timer (`docs/deploy-plan.md` §4,
+  §5.1). Operations: `docs/runbook-site.md`.
 
 ## 6. Acceptance checks
 
