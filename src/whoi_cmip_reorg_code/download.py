@@ -11,6 +11,13 @@ kept as ``<dst>.bad`` for inspection, never installed. If the item has
 ``remote_mtime`` the file gets it as its mtime.
 
 An existing ``dst`` is never overwritten: it's re-verified and reported.
+
+Items may list ``mirrors`` (ESGF replicas): if ``url`` fails (connection
+error, timeout, HTTP error), each mirror is tried in turn, resuming the same
+``.part``; every copy is checked against the same checksum. A host that
+fails to connect (not one that drops mid-transfer) is skipped for the rest
+of the run. ``Result.url`` records
+the URL that worked.
 """
 
 from __future__ import annotations
@@ -22,6 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from whoi_cmip_reorg_code.checksums import sha256_file
 from whoi_cmip_reorg_code.manifest import FetchManifest, RepairManifest
@@ -105,6 +113,23 @@ class Result:
     size_bytes: int | None = None
     digest: str | None = None
     error: str | None = None
+    url: str | None = None
+
+
+def _host(url: str) -> str:
+    return urlsplit(url).hostname or ""
+
+
+def _unreachable(exc: OSError) -> bool:
+    """A failure to reach the host at all (not an HTTP error from it)."""
+    import requests
+
+    if isinstance(exc, requests.HTTPError):
+        return False
+    return isinstance(
+        exc,
+        requests.ConnectionError | requests.Timeout | ConnectionError | TimeoutError,
+    )
 
 
 def _verify(
@@ -135,7 +160,12 @@ def _digest(path: Path, algo: str) -> str:
 
 
 def download_one(
-    a: Item, dst: Path, opener: Opener, execute: bool, check: Check | None = None
+    a: Item,
+    dst: Path,
+    opener: Opener,
+    execute: bool,
+    check: Check | None = None,
+    dead_hosts: set[str] | None = None,
 ) -> Result:
     part = dst.with_name(dst.name + ".part")
     res = Result(a.rel_path, str(dst), "error", a.size_bytes)
@@ -149,15 +179,33 @@ def download_one(
         res.status = "would_resume" if start else "would_download"
         return res
     dst.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        chunks, resumed = opener(a.url, start)
-        mode = "ab" if (start and resumed) else "wb"
-        with open(part, mode) as f:
-            f.writelines(chunks)
-            f.flush()
-            os.fsync(f.fileno())
-    except OSError as exc:  # includes requests' errors; keep .part to resume
-        res.error = f"{type(exc).__name__}: {exc}"
+    dead = set() if dead_hosts is None else dead_hosts
+    errors = []
+    for url in [u for u in [a.url, *getattr(a, "mirrors", [])] if u]:
+        if _host(url) in dead:
+            errors.append(f"{_host(url)}: skipped (unreachable earlier)")
+            continue
+        start = part.stat().st_size if part.exists() else 0
+        try:
+            chunks, resumed = opener(url, start)
+        except OSError as exc:  # includes requests' errors
+            errors.append(f"{_host(url)}: {type(exc).__name__}: {exc}")
+            if _unreachable(exc):  # could not connect: skip this host from now on
+                dead.add(_host(url))
+            continue
+        try:
+            mode = "ab" if (start and resumed) else "wb"
+            with open(part, mode) as f:
+                f.writelines(chunks)
+                f.flush()
+                os.fsync(f.fileno())
+        except OSError as exc:  # dropped mid-transfer; keep .part to resume
+            errors.append(f"{_host(url)}: {type(exc).__name__}: {exc}")
+            continue
+        res.url = url
+        break
+    else:
+        res.error = " | ".join(errors) or "no url"
         return res
     ok, bad_status, digest, err = _verify(part, a, check)
     res.digest, res.error = digest or None, err
@@ -195,12 +243,15 @@ def run(
     _check_staging_root(root, [Path(p) for p in protected])
     todo = items(manifest)
     seen: set[str] = set()
+    dead_hosts: set[str] = set()
     out = []
     for i, a in enumerate(todo):
         if a.rel_path in seen:
             continue  # the same file can be listed for several reasons
         seen.add(a.rel_path)
-        r = download_one(a, _safe_join(root, a.rel_path), opener, execute, check)
+        r = download_one(
+            a, _safe_join(root, a.rel_path), opener, execute, check, dead_hosts
+        )
         out.append(r)
         if progress:
             progress(i, len(todo), r)

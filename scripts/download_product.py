@@ -40,6 +40,7 @@ LOG_SCHEMA = {
     "size_bytes": pl.Int64,
     "digest": pl.String,
     "error": pl.String,
+    "url": pl.String,
 }
 # Downloads bigger than this go through Slurm (slurm/download_product.sbatch).
 SLURM_GB = 5.0

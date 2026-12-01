@@ -243,8 +243,10 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   dir).
 - [ ] Commit the repair manifests from hydra
   (`manifests/repairs/2026-11-30-*.yaml`, `manifests/moves/2026-11-30-cas.yaml`).
-- [ ] Later, if batches hit 404s: replica URL fallback in `download_esgf`
-  (keep every HTTPS URL per file, try in order, status `unavailable`).
+- [x] Replica URL fallback in `download_esgf` (built 2026-11-30, after the
+  SAM0-UNICON batch failed on an unreachable SNU data node): `urls` in
+  `esgf_files`, `mirrors` in redownload actions, tried in order, a host that
+  can't connect is skipped for the rest of the run, `url` in the log.
 - [ ] Checksums on a candidate set: bulk-event files, overlap and gap
   datasets, a 0.1% random sample.
 - [ ] `plan_repairs.py` → review → `download_esgf.py` to staging (Slurm for

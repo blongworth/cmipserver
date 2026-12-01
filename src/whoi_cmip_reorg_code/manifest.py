@@ -98,6 +98,9 @@ class RepairAction(_Strict):
     # DRS path relative to the data root, for redownloads
     drs_rel_path: str | None = None
     url: str | None = None
+    # other copies of the same file (ESGF replicas), tried in order if ``url``
+    # fails; every copy is checked against the same checksum
+    mirrors: list[str] = Field(default_factory=list)
     checksum: str | None = None
     checksum_type: str | None = None
     size_bytes: int | None = None

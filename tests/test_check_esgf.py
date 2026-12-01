@@ -308,3 +308,28 @@ def test_issues_filter(messy_scan, messy_store, fake_esgf, tmp_path):
     inside = df.filter(pl.col("rel_path").str.starts_with(d + "/"))
     assert "not_queried" not in set(inside["esgf_status"])
     assert set(df.filter(source_id="GFDL-ESM4")["esgf_status"]) == {"not_queried"}
+
+
+def test_replica_urls_kept():
+    docs = esgf_docs("S", "Amon", "tas", "v1", [("a.nc", 1, "x")])
+    orig = docs[1]
+    rep = {
+        **orig,
+        "replica": True,
+        "data_node": "mirror",
+        "url": ["https://mirror.invalid/a.nc|application/netcdf|HTTPServer"],
+    }
+    facets = {
+        k: docs[0][k][0]
+        for k in (
+            "source_id",
+            "experiment_id",
+            "member_id",
+            "table_id",
+            "variable_id",
+            "grid_label",
+        )
+    }
+    (r,) = file_records(facets, [rep, orig])
+    assert r["urls"][0] == r["url"]  # the original first
+    assert r["urls"][1] == "https://mirror.invalid/a.nc"

@@ -58,6 +58,10 @@ def _drs_rel(r: dict) -> str | None:
     return "/".join(parts) if all(parts) else None
 
 
+def _mirrors(url: str | None, urls: list[str] | None) -> list[str]:
+    return [u for u in urls or [] if u != url]
+
+
 def _dataset_id(r: dict, version_key: str = "version") -> str:
     parts = [r.get(k) or "?" for k in DRS_ORDER]
     v = r.get(version_key)
@@ -166,6 +170,7 @@ def plan(
                         local_path=r["path"],
                         drs_rel_path=drs_rel,
                         url=r["esgf_url"],
+                        mirrors=_mirrors(r["esgf_url"], r.get("esgf_urls")),
                         checksum=r["esgf_checksum"],
                         checksum_type=r["esgf_checksum_type"],
                         size_bytes=r["esgf_size"],
@@ -231,6 +236,7 @@ def plan(
                     dataset_id=_dataset_id(r),
                     drs_rel_path=drs_rel,
                     url=r["url"],
+                    mirrors=_mirrors(r["url"], r.get("urls")),
                     checksum=r["checksum"],
                     checksum_type=r["checksum_type"],
                     size_bytes=r["size_bytes"],

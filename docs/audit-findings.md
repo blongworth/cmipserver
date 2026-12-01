@@ -270,10 +270,9 @@ different checksum, so it is not a faithful repair.
   pilot moves were not planned or applied. Quarantining them without a
   replacement is a later decision. Only side effect: empty dirs under
   `/proj/cmip6/tmp/staging/CMIP/NCAR/CESM2-WACCM/`.
-- `download_esgf` uses one URL per file (the original's when there is one).
-  A fallback to replica URLs (same SHA256) would help where the original
-  is gone but replicas exist; deferred (2026-11-30), build if later batches
-  hit 404s.
+- `download_esgf` used one URL per file (the original's when there is one).
+  Replica fallback built 2026-11-30 (see SAM0-UNICON below); it would not
+  have helped here, since these files have no replica.
 - Next pilot: `CAS-ESM2-0` (33 empties, bare-date dirs).
 
 ### ESGF repair: CAS-ESM2-0 (2026-11-30, done)
@@ -298,6 +297,22 @@ are in ESGF's version, so upstream).
   `manifests/repairs/2026-11-30-cas.yaml`,
   `manifests/moves/2026-11-30-cas.yaml`.
 - Not touched: the 145 `CAS-ESM2-0` ScenarioMIP files.
+
+### ESGF repair: SAM0-UNICON (2026-11-30, in progress)
+`check_esgf --issues` (16 datasets, 0 errors): 3,492 files `match`, 44
+empties `size_mismatch`; version map 4 `all_empty`, 12 `single`; 71 files
+missing locally (piControl `Amon/tasmax` 63, including the 9 missing since
+the 2022 list; 1pctCO2 `Omon/sos` 8). `plan_repairs`: 115 `redownload`
+(2.77 GB), 44 `quarantine`, 15 `time_gap` reports. None of the 71 missing
+files has an odd-named (`_YYYYMM_YYYYMM`) twin in its dir, so they are not
+held under a non-standard name.
+
+First download: all 115 failed with `ConnectionError`: the manifest URLs
+all point to the original data node `dist.nmlab.snu.ac.kr`, which is
+unreachable. ESGF lists replicas of every file at ORNL, ANL and DIAS. Built
+the replica fallback the same day (`mirrors` in the repair manifest); to
+re-run: `check_esgf` without `--compare-only` (rebuilds `esgf_files` with
+`urls` from the cache, no new queries), `plan_repairs`, `download_esgf`.
 
 ### Zero-byte files: 14,462 (open, Phase B repair worklist)
 2.0% of 732,134 files are 0 bytes (`nc_status = empty`): `EC-Earth3-CC` 14,378,

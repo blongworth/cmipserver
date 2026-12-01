@@ -55,6 +55,8 @@ ESGF_FILES_SCHEMA = {
     "checksum_type": pl.String,
     "tracking_id": pl.String,
     "url": pl.String,
+    # every HTTP URL: the original's first, then replicas (download fallback)
+    "urls": pl.List(pl.String),
     "data_node": pl.String,
     "n_replicas": pl.Int64,
     "latest": pl.Boolean,
@@ -252,7 +254,8 @@ def _http_url(urls) -> str | None:
 def file_records(facets: dict, docs: list[dict]) -> list[dict]:
     """Collapse File docs (one per replica) to one row per (version, name).
     The original (``replica: false``) supplies checksum and URL when there is
-    one; otherwise the first replica with an HTTP URL."""
+    one; otherwise the first replica with an HTTP URL. ``urls`` lists every
+    HTTP URL, the original's first, for a download to fall back on."""
     out: dict[tuple, dict] = {}
     for d in sorted(docs, key=lambda d: bool(d.get("replica", False))):
         ds_id = (d.get("dataset_id") or "").split("|")[0]
@@ -262,6 +265,8 @@ def file_records(facets: dict, docs: list[dict]) -> list[dict]:
         url = _http_url(d.get("url"))
         if k in out:
             out[k]["n_replicas"] += 1
+            if url and url not in out[k]["urls"]:
+                out[k]["urls"].append(url)
             if out[k]["url"] is None and url:
                 out[k]["url"] = url
                 out[k]["data_node"] = d.get("data_node")
@@ -279,6 +284,7 @@ def file_records(facets: dict, docs: list[dict]) -> list[dict]:
             "checksum_type": _first(d.get("checksum_type")),
             "tracking_id": _first(d.get("tracking_id")),
             "url": url,
+            "urls": [url] if url else [],
             "data_node": d.get("data_node"),
             "n_replicas": 1,
             "latest": bool(d.get("latest", False)),
@@ -500,6 +506,12 @@ def compare(
         .collect()
         .with_columns(match_version=_match_version(), local_dir=_local_dir())
     )
+    if "urls" not in esgf_files.columns:  # written before urls existed
+        esgf_files = esgf_files.with_columns(
+            urls=pl.when(pl.col("url").is_not_null())
+            .then(pl.concat_list("url"))
+            .otherwise(pl.lit([], pl.List(pl.String)))
+        )
     ds = esgf_datasets
     latest = (
         ds.sort("version")
@@ -521,6 +533,7 @@ def compare(
         pl.col("checksum").alias("esgf_checksum"),
         pl.col("checksum_type").alias("esgf_checksum_type"),
         pl.col("url").alias("esgf_url"),
+        pl.col("urls").alias("esgf_urls"),
     )
     queried = (
         (local.select(QUERY_FACETS).unique() if queried is None else queried)
@@ -634,6 +647,7 @@ def compare(
             "esgf_checksum",
             "esgf_checksum_type",
             "esgf_url",
+            "esgf_urls",
             "latest_version",
             "superseded",
             "retracted",

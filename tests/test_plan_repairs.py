@@ -186,3 +186,30 @@ def test_pilot_leaves_unqueried_alone():
     assert [a.drs_rel_path for a in actions if a.action == "redownload"] == [
         f"{TAS}/b.nc"
     ]
+
+
+def test_redownload_lists_mirrors():
+    holdings = numeric_holdings(
+        [(TAS, "tas", "1", "a.nc", 10), (TAS, "tas", "1", "b.nc", 0)]
+    )
+    ds, fs = esgf_frames(
+        [
+            (
+                "tas",
+                "v20190101",
+                True,
+                [("a.nc", 10, "a"), ("b.nc", 20, "b1"), ("c.nc", 30, "c")],
+            )
+        ]
+    )
+    fs = fs.with_columns(
+        urls=pl.concat_list("url", pl.lit("https://mirror.invalid/") + pl.col("name"))
+    )
+    local, missing, _ = compare(holdings, ds.unique(), fs)
+    acts = [a for a in plan(local, fs, missing) if a.action == "redownload"]
+    got = {a.drs_rel_path.rsplit("/", 1)[-1]: a.mirrors for a in acts}
+    # the empty file and the missing one both carry the replica
+    assert got == {
+        "b.nc": ["https://mirror.invalid/b.nc"],
+        "c.nc": ["https://mirror.invalid/c.nc"],
+    }

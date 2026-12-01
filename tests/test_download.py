@@ -150,3 +150,47 @@ def test_staging_beside_protected_data(tmp_path, repairs, staging, ok):
     else:
         with pytest.raises(ValueError, match="protected"):
             go()
+
+
+class DeadHost(FakeServer):
+    """Refuses connections to ``dead``; counts the attempts."""
+
+    def __init__(self, payloads, dead):
+        super().__init__(payloads)
+        self.dead = dead
+        self.refused = 0
+
+    def __call__(self, url, start):
+        if self.dead in url:
+            self.refused += 1
+            raise ConnectionError("no route to host")
+        return super().__call__(url, start)
+
+
+def _with_mirrors(repairs):
+    acts = []
+    for a in repairs.actions:
+        if a.action == "redownload":
+            orig = a.url.replace(
+                "https://data.example.invalid/", "https://down.invalid/"
+            )
+            a = a.model_copy(update={"url": orig, "mirrors": [a.url]})
+        acts.append(a)
+    return repairs.model_copy(update={"actions": acts})
+
+
+def test_mirror_fallback(repairs, fake_esgf, tmp_path):
+    m = _with_mirrors(repairs)
+    srv = DeadHost(fake_esgf.payloads, "down.invalid")
+    res = run(m, tmp_path / "staging", srv, execute=True)
+    assert {r.status for r in res} == {"downloaded"}
+    assert all(r.url.startswith("https://data.example.invalid/") for r in res)
+    assert srv.refused == 1  # the dead host is tried once, then skipped
+
+
+def test_all_copies_fail(repairs, fake_esgf, tmp_path):
+    m = _with_mirrors(repairs)
+    srv = DeadHost(fake_esgf.payloads, "invalid")
+    res = run(m, tmp_path / "staging", srv, execute=True)
+    assert {r.status for r in res} == {"error"}
+    assert "down.invalid" in res[0].error and "data.example.invalid" in res[0].error

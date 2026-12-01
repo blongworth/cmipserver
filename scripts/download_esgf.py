@@ -69,6 +69,7 @@ def main(argv: list[str] | None = None, opener: Opener | None = None) -> int:
             "size_bytes": pl.Int64,
             "digest": pl.String,
             "error": pl.String,
+            "url": pl.String,
         },
     )
     if args.log:

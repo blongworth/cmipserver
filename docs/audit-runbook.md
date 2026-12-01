@@ -199,6 +199,13 @@ sbatch --export=ALL,REPAIRS=manifests/repairs/<date>.yaml,STAGING=/proj/cmip6/tm
     slurm/download_esgf.sbatch
 ```
 
+Each redownload lists the original's URL and its ESGF replicas
+(`mirrors`); `download_esgf` tries them in order, skips a host that can't
+connect for the rest of the run, and logs the URL used (`url`). Every copy
+is checked against the same ESGF checksum. A repairs manifest made before
+2026-11-30 has no mirrors: re-run `check_esgf` (cache only) and
+`plan_repairs`.
+
 **Globus transfers (deferred 2026-11-30; not built).** The current repair
 runs use HTTPS (`download_esgf.py`) only; Globus is a later addition.
 VAST has a Globus endpoint, so large batches (EC-Earth3-CC's 14,378
