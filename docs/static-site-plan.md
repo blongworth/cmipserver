@@ -12,7 +12,7 @@ This plan is for adding the website to an existing code repo. Do not start from 
 
 1. **Read before acting:** this file including Appendix A, then the code repo's own README, `pyproject.toml`, existing layout, and any `CLAUDE.md` or `AGENTS.md`. If this plan conflicts with the repo's existing code or conventions, keep the repo's convention and flag the conflict in the hand-off (item 4).
 2. **Detect the repo state.**
-   - If `pyproject.toml`, `src/cmipserver/`, and `site/` already exist, add to them.
+   - If `pyproject.toml`, `src/whoi_cmip/`, and `site/` already exist, add to them.
    - If the repo has code but no `site/`, add `site/`, `infra/apache/`, and the minimum scaffolding in section 5, adapting paths to the existing layout.
    - Never overwrite an existing `pyproject.toml`, workflow, or `_quarto.yml`. Merge into them and show the diff.
 3. **Follow the project conventions** (Appendix A.3): manifests in YAML, no credentials in files, dry-run defaults for anything that touches data, never modify `/proj/cmip6`, and do not contact people. Draft messages instead.
@@ -159,7 +159,7 @@ Matches the layout proposed in the planning repo (`script-inventory.md`). The co
 ```
 <repo root>
   pyproject.toml, uv.lock          (existing, or created in task 1.10)
-  src/cmipserver/                  (shared library)
+  src/whoi_cmip/                  (shared library)
   scripts/
     summarize_catalog.py           (per inventory; produces the site summary)
     deploy_site.sh
@@ -188,7 +188,7 @@ Matches the layout proposed in the planning repo (`script-inventory.md`). The co
 
 ### 5a. Data contracts (so the site and the catalog scripts agree)
 
-The catalog builder (task 4.1) may not exist yet. Keep one source of truth for the schema in `manifests/catalog_schema.yaml` (or `src/cmipserver/schema.py`), shared by `build_catalog.py`, `summarize_catalog.py`, the sample generator, and the tests. If `build_catalog.py` or a DRS parser already exists, read it and conform to it instead of inventing columns. Proposed starting point:
+The catalog builder (task 4.1) may not exist yet. Keep one source of truth for the schema in `manifests/catalog_schema.yaml` (or `src/whoi_cmip/schema.py`), shared by `build_catalog.py`, `summarize_catalog.py`, the sample generator, and the tests. If `build_catalog.py` or a DRS parser already exists, read it and conform to it instead of inventing columns. Proposed starting point:
 
 - **Catalog (file level, intake-esm):** `collection` (`cmip6` or `reanalysis`), `path`, `version`. CMIP6 rows add `activity_id`, `institution_id`, `source_id`, `experiment_id`, `member_id`, `table_id`, `variable_id`, `grid_label`, and optionally `time_range`. Reanalysis rows add `product` (`era5`, `merra2`, `jra3q`), `frequency`, and `variable_id`. Check facet names against the CMIP6 DRS documentation before finalizing (Appendix A.5).
 - **Site summary (dataset level, one row per DRS dataset down to version):** `dataset_id`, `collection`, the facet columns above, `version`, `n_files`, `size_gb`, and `relative_path` (relative to the data root, for example `cmip6/CMIP/...`). It contains no absolute paths. This is the safe default while PI-5 is undecided. Absolute and URL forms are built in the browser from the prefixes below.

@@ -60,7 +60,7 @@ website:
         text: Old site
       # Keep in sync with github_repo in _variables.yml.
       - icon: github
-        href: https://github.com/blongworth/cmipserver
+        href: https://github.com/blongworth/whoi-cmip
         aria-label: Source code and issues on GitHub
       - icon: rss
         href: blog/index.xml

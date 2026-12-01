@@ -15,7 +15,7 @@ You asked for a list of the scripts the project needs and where each one runs. T
 ```
 cmip-server/
   pyproject.toml, uv.lock
-  src/cmipserver/      shared library
+  src/whoi_cmip/      shared library
     catalog/           one builder module per product (cmip6, era5, ...) plus shared base
   scripts/             command-line entry points (below)
   slurm/               sbatch wrappers
@@ -31,11 +31,11 @@ cmip-server/
 ### 0. Shared library (imported by everything)
 | Module | Purpose | Runs |
 |---|---|---|
-| `cmipserver/drs.py` | Parse and build CMIP6 DRS paths and filenames, and validate facets against the CMIP6 CV | everywhere |
-| `cmipserver/manifest.py` | Load and validate the YAML manifests against a schema | everywhere |
-| `cmipserver/movelog.py` | Append-only move log, readable for rollback | HPC |
-| `cmipserver/catalog/base.py` | Product builder interface: crawl a root, parse paths to facets, write `.csv.gz` plus `.json`, and validate. Also holds the common core columns shared by every product (C-13) | HPC |
-| `cmipserver/catalog/<product>.py` | One module per product (`cmip6`, `era5`, later `merra2`, `jra3q`). Each defines its path and filename templates, attributes, asset format, `aggregation_control`, and xarray open settings. Tested on fixture paths | HPC; GHA on fixtures |
+| `whoi_cmip/drs.py` | Parse and build CMIP6 DRS paths and filenames, and validate facets against the CMIP6 CV | everywhere |
+| `whoi_cmip/manifest.py` | Load and validate the YAML manifests against a schema | everywhere |
+| `whoi_cmip/movelog.py` | Append-only move log, readable for rollback | HPC |
+| `whoi_cmip/catalog/base.py` | Product builder interface: crawl a root, parse paths to facets, write `.csv.gz` plus `.json`, and validate. Also holds the common core columns shared by every product (C-13) | HPC |
+| `whoi_cmip/catalog/<product>.py` | One module per product (`cmip6`, `era5`, later `merra2`, `jra3q`). Each defines its path and filename templates, attributes, asset format, `aggregation_control`, and xarray open settings. Tested on fixture paths | HPC; GHA on fixtures |
 
 ### 1. Inventory and audit (tasks 1.8, 2.1, 2.2; D-1, D-3)
 | Script | Purpose | Runs |

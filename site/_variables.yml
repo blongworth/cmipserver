@@ -9,7 +9,7 @@ site_url: https://cmip.whoi.edu
 site_title: WHOI CMIP Data Server
 
 # GitHub repository for issue forms (TBD: which org/repo hosts issues).
-github_repo: blongworth/cmipserver
+github_repo: blongworth/whoi-cmip
 # Help address for users without GitHub accounts.
 help_email: blongworth@whoi.edu
 
