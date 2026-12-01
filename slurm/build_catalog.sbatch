@@ -65,4 +65,4 @@ if (( ${#failed[@]} )); then
     echo "checks failed: ${failed[*]} (see $OUT/checks/)" >&2
     exit 1
 fi
-echo done
+echo "done"

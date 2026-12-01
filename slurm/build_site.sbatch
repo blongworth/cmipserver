@@ -5,6 +5,10 @@
 #
 #   mkdir -p logs && sbatch slurm/build_site.sbatch
 #
+# Production settings: site/_production.yml plus catalog_version (the date of
+# the newest catalog CSV) are written into site/_variables.yml for the render
+# and the file is restored when the job ends (write_site_config.py).
+#
 # Catalogs: every enabled product in manifests/catalogs.yaml (read from
 # /proj/cmip6/catalog/live/whoi_<name>.csv; a missing one fails the job).
 # Override with names, with or without the whoi_ prefix:
@@ -43,6 +47,20 @@ else
   echo "no $L/whoi_cmip_vocabulary.csv: building without variable definitions" >&2
 fi
 echo "catalogs: $cats"
+# the date of the newest catalog CSV is the catalog version shown on the site
+newest=
+for c in $cats; do
+  f=$L/whoi_${c#whoi_}.csv
+  if [[ -z $newest || $f -nt $newest ]]; then newest=$f; fi
+done
+catalog_version=$(date -u -r "$newest" +%F)
+echo "catalog_version: $catalog_version ($newest)"
+
 uv run scripts/summarize_catalog.py "${args[@]}" --products manifests/catalogs.yaml --out site/data
-uv run quarto render site
+saved=$(mktemp)
+cp site/_variables.yml "$saved"
+trap 'cp "$saved" site/_variables.yml && rm -f "$saved"' EXIT
+uv run scripts/write_site_config.py --production site/_production.yml \
+  --set "catalog_version=$catalog_version"
+uv run quarto render site --profile production
 scripts/publish_site.sh --publish

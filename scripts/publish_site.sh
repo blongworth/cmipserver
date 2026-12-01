@@ -52,7 +52,7 @@ echo "$stamp" >"$SITE_ROOT/.LATEST.tmp"
 mv "$SITE_ROOT/.LATEST.tmp" "$SITE_ROOT/LATEST"
 
 # keep the newest KEEP releases
-ls -1d "$rel"/[0-9]*T*Z 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do
+printf "%s\n" "$rel"/[0-9]*T*Z | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do
   echo "removing old release $old"
   rm -rf "$old"
 done

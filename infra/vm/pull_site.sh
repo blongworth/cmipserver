@@ -80,6 +80,6 @@ fi
 
 # keep the newest KEEP releases, never the ones in use
 inuse="$(readlink "$DEST/current" 2>/dev/null || true) $(readlink "$DEST/staging" 2>/dev/null || true)"
-ls -1d "$DEST"/releases/[0-9]*T*Z | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do
+printf "%s\n" "$DEST"/releases/[0-9]*T*Z | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do
   [[ $inuse == *"$old"* ]] || { echo "removing $old"; rm -rf "$old"; }
 done

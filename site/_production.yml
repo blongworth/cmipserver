@@ -1,0 +1,12 @@
+# Production values for _variables.yml. slurm/build_site.sbatch writes them into
+# _variables.yml for the build (write_site_config.py --production), together
+# with catalog_version (the date of the newest live catalog CSV), and restores
+# _variables.yml afterwards. Keys not listed here keep their _variables.yml
+# value (docs/deploy-plan.md, §4).
+#
+# Keep site_url equal to website.site-url in _quarto-production.yml
+# (tests/test_deploy.py checks it).
+site_url: https://cmip.whoi.edu
+https_prefix: https://cmip.whoi.edu/download
+catalog_path: /proj/cmip6/catalog/live/whoi_cmip6.json
+audience: internal

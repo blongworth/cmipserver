@@ -1,0 +1,5 @@
+# Quarto profile for the production build (slurm/build_site.sbatch):
+#   uv run quarto render site --profile production
+# Keep site-url equal to site_url in _production.yml.
+website:
+  site-url: https://cmip.whoi.edu

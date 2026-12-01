@@ -138,7 +138,8 @@ on VAST and 7 on the VM.
 | `infra/vm/pull_site.sh` | VM | New `LATEST` with `BUILD_OK` -> rsync to `/srv/cmip/releases/<stamp>/`, check count, smoke test, switch `staging` symlink; promote to `current` unless `HOLD`. Keep 7. Also `--promote`, `--rollback <stamp>`. |
 | `infra/vm/smoke_test.sh` | VM | Key pages exist; summary and config JSON parse; rows > 0; `vendor/` hashes match |
 | `infra/vm/cmip-pull.{service,timer}` | VM | Every 15 min as `cmipsite`. The unit runs `/srv/cmip/bin/pull_site.sh` (copy `infra/vm/*.sh` there). |
-| `infra/apache/cmip.conf` (5.13) | VM | §5.2, for IT review |
+| `infra/apache/cmip.conf` (5.13) | VM | §5.2, for IT review. `infra/apache/ci_test.sh` checks it with real requests on the CI runner. |
+| `infra/vm/setup.sh` | VM | §5.1–5.2: packages, `cmipsite`, `/srv/cmip/bin`, vhost, timer. Idempotent; stops if the read-only mount or certificate is missing. |
 | `docs/runbook-site.md` (6.4) | — | §7 |
 
 **Status 2026-11-16:** `publish_site.sh`, `pull_site.sh`, `smoke_test.sh` and
@@ -156,12 +157,26 @@ overrides) and fails if a live CSV is missing. All five are in
 snippet opens each dataset's own catalog (`whoi_<product>.json`, one block per
 catalog for a mixed selection), and the Catalog page lists every catalog.
 
-Tests: pytest for `check_catalog.py` and `publish_site.sh --dry-run`;
-`shellcheck` in CI.
+Tests (2026-12-01): `tests/test_deploy.py` runs `publish_site.sh`,
+`pull_site.sh` and `smoke_test.sh` against temp dirs (publish, keep, HOLD,
+promote, rollback, pruning, missing `BUILD_OK`, count mismatch, failed smoke
+test, bad `LATEST`; the pull tests need GNU `mv`, so they run in CI, not on
+macOS) and the production settings. CI also runs `shellcheck` on the shell
+scripts and `infra/apache/ci_test.sh`.
+
+**Production settings (2026-12-01):** `build_site.sbatch` builds in the
+clone, not a fresh worktree. It writes `site/_production.yml` plus
+`catalog_version` (date of the newest live catalog CSV) into
+`site/_variables.yml` (`write_site_config.py --production`), renders with
+`--profile production` (`site/_quarto-production.yml`), and restores
+`_variables.yml` on exit.
 
 ## 5. VM (Ubuntu 24.04+)
 
 ### 5.1 System
+
+`sudo infra/vm/setup.sh` does §5.1 and §5.2 (except the firewall, fstab,
+staging vhost and fail2ban jail) from a checkout on the VM. By hand:
 
 ```bash
 sudo apt install apache2 rsync libapache2-mod-qos unattended-upgrades fail2ban
@@ -218,6 +233,8 @@ Check that `certbot renew --dry-run` passes and a deploy hook reloads Apache.
 7. Announcement (draft for Brett).
 
 ## 7. Operations
+
+Full steps: `docs/runbook-site.md`.
 
 - **Rollback:** `pull_site.sh --rollback <stamp>` (sets `HOLD`; remove to resume).
 - **Page edits:** merge to `main`, live next night; urgent: run the job by hand.

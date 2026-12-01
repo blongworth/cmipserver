@@ -29,4 +29,4 @@ args=()
 for c in "${cats[@]}"; do args+=(--catalog "$LIVE/$c.csv"); done
 # exits 1 if a variable key of any catalog has no vocabulary row
 uv run --frozen scripts/build_vocab.py "${args[@]}" --var-attrs "$VAR_ATTRS" --out "$OUT"
-echo done
+echo "done"
