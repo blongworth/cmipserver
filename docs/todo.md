@@ -234,9 +234,15 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   pilot"). Empties left in place.
 - [ ] Decide on the 3 CESM2-WACCM `Ofx` empties (no reachable copy): leave,
   or quarantine without a replacement.
-- [ ] `check_esgf.py --issues` pilot `CAS-ESM2-0` (bare-date dirs), then
-  `SAM0-UNICON`, `EC-Earth3-CC`, the gap/overlap source_ids, then the whole
-  store (version map for every `1/` dir).
+- [x] `CAS-ESM2-0` repaired in place (2026-11-30): 33 empties re-downloaded,
+  quarantined and replaced; `check_nc` 33/33 ok (`audit-findings.md`).
+- [ ] Rebuild, check and promote `whoi_cmip6` so the catalog picks up the
+  repaired CAS-ESM2-0 files.
+- [ ] Next `check_esgf.py --issues`: `SAM0-UNICON`, `EC-Earth3-CC`, the
+  gap/overlap source_ids, then the whole store (version map for every `1/`
+  dir).
+- [ ] Commit the repair manifests from hydra
+  (`manifests/repairs/2026-11-30-*.yaml`, `manifests/moves/2026-11-30-cas.yaml`).
 - [ ] Later, if batches hit 404s: replica URL fallback in `download_esgf`
   (keep every HTTPS URL per file, try in order, status `unavailable`).
 - [ ] Checksums on a candidate set: bulk-event files, overlap and gap

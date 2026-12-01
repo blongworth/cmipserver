@@ -27,7 +27,7 @@ mkdir -p "$(dirname "$LOG")"
 
 echo "host=$(hostname) job=${SLURM_JOB_ID} fetch=${FETCH} staging=${STAGING}"
 # Fail fast if this node has no route to the source (compute nodes may not).
-first_url=$(sed -n 's/^- url: //p' "$FETCH" | head -1)
+first_url=$(sed -n '/^- url: /{s/^- url: //p;q;}' "$FETCH")
 if [[ -n "$first_url" ]]; then
     curl -sSfI --max-time 30 "$first_url" >/dev/null
 fi

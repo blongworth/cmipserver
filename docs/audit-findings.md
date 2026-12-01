@@ -276,6 +276,29 @@ different checksum, so it is not a faithful repair.
   hit 404s.
 - Next pilot: `CAS-ESM2-0` (33 empties, bare-date dirs).
 
+### ESGF repair: CAS-ESM2-0 (2026-11-30, done)
+The first repair applied to the store. `check_esgf --issues` (23 datasets,
+0 errors): all 33 files in the store's CMIP `CAS-ESM2-0` (shard
+`CMIP__CAS`; every one was empty) are in bare-date dirs
+(`20201224`-`20201230`) whose date is an ESGF version, also the latest;
+nothing missing locally. `plan_repairs`: 33 `redownload` + 33 `quarantine`
+in place (same date dir, same name), 19.16 GB; one `time_overlap` report
+(`va` 1pctCO2 `030101-030112` inside `030001-034912`: the same two files
+are in ESGF's version, so upstream).
+
+- Download: `download_esgf` in tmux on a login node (~7 MB/s; the Slurm
+  job exited at a `pipefail` bug in the sbatch URL check, since fixed): 33
+  `downloaded`, size and SHA256 verified.
+- Moves: `plan_moves repairs --verify` 66 `planned`; approved 2026-11-30;
+  `apply_moves --limit 2` checked by hand, then the rest: done=66,
+  problems=0. Empties are in `/proj/cmip6/tmp/quarantine/cmip6/CMIP/CAS/`.
+- After: `check_nc` on the shard: 33 of 33 `ok`. Catalog entries change at
+  the next `whoi_cmip6` rebuild. Records: `runs/2026-11-30_esgf_cas/`
+  (`download.parquet`, `moves.jsonl`, `ncinfo_post/`) on hydra,
+  `manifests/repairs/2026-11-30-cas.yaml`,
+  `manifests/moves/2026-11-30-cas.yaml`.
+- Not touched: the 145 `CAS-ESM2-0` ScenarioMIP files.
+
 ### Zero-byte files: 14,462 (open, Phase B repair worklist)
 2.0% of 732,134 files are 0 bytes (`nc_status = empty`): `EC-Earth3-CC` 14,378,
 `SAM0-UNICON` 44, `CAS-ESM2-0` 33, `KACE-1-0-G` 4, `CESM2-WACCM` 3.

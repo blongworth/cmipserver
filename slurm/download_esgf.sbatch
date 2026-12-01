@@ -29,7 +29,7 @@ mkdir -p "$(dirname "$LOG")"
 echo "host=$(hostname) job=${SLURM_JOB_ID} repairs=${REPAIRS} staging=${STAGING}"
 # Fail fast if this node has no route to the index's data nodes (compute
 # nodes may not). Only checks reachability: a 404 here is reported per file.
-first_url=$(sed -n 's/^ *url: //p' "$REPAIRS" | head -1)
+first_url=$(sed -n '/^ *url: /{s/^ *url: //p;q;}' "$REPAIRS")
 if [[ -n "$first_url" ]]; then
     curl -sSI --max-time 30 -o /dev/null "$first_url"
 fi
