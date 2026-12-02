@@ -193,12 +193,21 @@ planning in `docs/deploy-plan.md` and `docs/audit-runbook.md` first.
   there is no way to fetch new ERA5 data. Needs a CDS source and download mode;
   the CDS API key stays in the account's own credentials file, never the repo.
   Plan for the old/new CDS format change (`time` vs `valid_time`).
+  Option (2026-12-02): NCAR GDEX ds633.x over Globus (`source.kind:
+  globus`, built). Pilot one file (runbook 6, ladder G-E1) and compare it
+  with the CDS file; GDEX names, layout and variables differ, so the
+  recommendation is a separate tree (`reanalysis/era5_gdex/`) with its own
+  catalog entry, not mixed into `era5`.
 - [ ] **20CRv3 and other HTTPS products**: updating works by hand (raise
   `years`, `plan_product.py`, download, approve, apply), but files changed
   upstream are only reported (`present_differs`), never re-fetched.
 - [ ] **CMIP6**: `check_esgf.py` and the repair path cover new versions and
-  retractions of datasets already held; nothing adds new datasets
-  (`manifests/core.yaml` is empty).
+  retractions of datasets already held. Built 2026-12-02:
+  `plan_repairs.py --fetch-new-versions` (latest version of superseded
+  datasets, added alongside) and `scripts/plan_additions.py` (new datasets
+  from `core.yaml`). Still needed: requirements in `manifests/core.yaml`,
+  and a decision on what happens to superseded versions once the new one is
+  installed.
 - [ ] **Generic products** (GLORYS, SODA): new files stay invalid until
   `check_nc.py` is re-run on them; make that a required update step.
   Proposal for scheduled rebuilds: a persistent ncinfo per tree
@@ -254,12 +263,23 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   datasets, a 0.1% random sample.
 - [ ] `plan_repairs.py` → review → `download_esgf.py` to staging (Slurm for
   EC-Earth3-CC).
-- [ ] Later (deferred 2026-11-30; repairs use HTTPS for now): Globus
-  downloads into staging (runbook 6, "Globus transfers"): keep
-  the `globus:` URL in `esgf.file_records`, add a batch-file output to
-  `download_esgf.py`, and check write access to `/proj/cmip6/tmp/staging`
-  on the VAST endpoint. Decide Globus or HTTPS per batch from the
-  `redownload` total by `data_node`.
+- [x] Globus downloads into staging (built 2026-12-02; runbook 6, "Globus
+  transfers"): `scripts/download_globus.py` (plan, login, submit, status,
+  finalize), `src/whoi_cmip/globus.py`, `manifests/globus.yaml`,
+  `slurm/finalize_globus.sbatch`; `globus:` URLs kept in
+  `esgf_files.globus_urls` and `RepairAction.globus`.
+- [ ] **Globus setup** (fill in `manifests/globus.yaml`, runbook 6): native
+  app `client_id`; VAST collection id, the collection path of staging,
+  `data_access`, write access and file ownership in staging; whether the
+  ORNL bridge returns `globus:` URLs (check `esgf_cache.parquet`), else ESGF
+  node collection ids and `https_prefix` mappings; GDEX collection id and
+  ds633.x terms.
+- [ ] Globus rollout ladder G0-G3 (runbook 6), then EC-Earth3-CC over
+  Globus. Decide Globus or HTTPS per batch from `plan` (files and GB per
+  source collection).
+- [ ] Later: an unattended Globus identity (client credentials) for
+  scheduled updates, with IT and HPC sign-off; the secret goes in a file
+  only root can read on HPC, never the repo.
 - [ ] Apply, additive first (written approval per manifest, `--limit 2`
   first): missing files into `single` dirs (incl. SAM0 `tasmax` 9, GISS
   lig127k 3000-3099 if on ESGF); then empties replaced in place

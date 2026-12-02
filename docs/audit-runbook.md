@@ -206,30 +206,94 @@ is checked against the same ESGF checksum. A repairs manifest made before
 2026-11-30 has no mirrors: re-run `check_esgf` (cache only) and
 `plan_repairs`.
 
-**Globus transfers (deferred 2026-11-30; not built).** The current repair
-runs use HTTPS (`download_esgf.py`) only; Globus is a later addition.
-VAST has a Globus endpoint, so large batches (EC-Earth3-CC's 14,378
-files) can come over Globus instead of HTTPS, from source nodes that have a
-Globus collection (`data_node` in `esgf_files.parquet` shows where each
-file sits). Rules:
+**Globus transfers (built 2026-12-02; not yet run on hydra).** Same
+manifests, same staging, same verification and installs as HTTPS; Globus is
+only the transport (`scripts/download_globus.py`, `src/whoi_cmip/globus.py`).
+Use it for large batches (EC-Earth3-CC's 14,378 files), new versions and
+new datasets. HTTPS (`download_esgf.py`) stays the fallback: files with no
+Globus source, and small batches such as a pilot.
 
-- Transfer into staging only, at `/proj/cmip6/tmp/staging/<drs_rel_path>`,
-  never into the data tree. Quarantine, install and rollback stay with
-  `plan_moves.py repairs --verify` and `apply_moves.py` (section 7).
-- Keep the sha256 check against the ESGF checksum (`--verify`). The Globus
-  integrity check compares source and destination copies only.
-- Sign-in is interactive. No Globus tokens or client secrets in files, logs
-  or the repo.
-- HTTPS (`download_esgf.py`) stays the fallback: files with no Globus source,
-  and small batches such as a pilot.
+- Files go to `<staging>/<drs_rel_path>.part`, never into the data tree.
+  `finalize` runs the HTTPS downloader's checks (ESGF checksum; size plus
+  the content check for products) and renames each file to its name, or to
+  `.bad`. Quarantine, install and rollback stay with `plan_moves.py
+  repairs --verify` and `apply_moves.py` (section 7).
+- Globus also checks each file against the ESGF checksum
+  (`external_checksum`) and source against destination. `sync_level
+  checksum`: resubmitting skips finished files. A file already in staging
+  under its final name is never resent or overwritten.
+- Sign-in is interactive (`login`: a URL to open, a code to paste). Tokens
+  stay in the Globus SDK's storage under `~/.globus`. No tokens or client
+  secrets in files, logs or the repo.
+- `plan`, `submit` and `status` only call the API: login node. The transfer
+  runs on Globus endpoints. `finalize` hashes every file: Slurm for large
+  batches.
 
-Before the first transfer, check that your Globus identity can write to
-`/proj/cmip6/tmp/staging`, and that staging is on the same filesystem as
-the data tree, so installs stay link + unlink.
+Sources, in order: the `globus:` URLs `check_esgf` now keeps from the index
+(`globus_urls` in `esgf_files.parquet`, `globus` in repair actions), then
+an HTTPS URL or mirror under a source's `https_prefix` in
+`manifests/globus.yaml`. A repairs manifest made before 2026-12-02 has no
+`globus` URLs: re-run `check_esgf` (cache only) and `plan_repairs`, or rely
+on `https_prefix`.
 
-Code needed: `esgf.file_records` keeps the `globus:` URL as well as the HTTPS
-one, and `download_esgf.py` writes one `globus transfer --batch` file per
-source collection from the repair manifest, plus an HTTPS list for the rest.
+Before the first transfer (fill in `manifests/globus.yaml`; don't guess):
+
+1. Register a native app ("thick client") at app.globus.org and set
+   `client_id` (not a secret).
+2. VAST collection: `destination.id`, the collection path of
+   `/proj/cmip6/tmp/staging` (`collection_path`), whether it is a GCS v5
+   mapped collection (`data_access`), and whether it needs high-assurance
+   sign-in. Check that your identity can write to staging, that files land
+   owned by the account that runs `apply_moves.py`, and that staging is on
+   the same filesystem as the data tree, so installs stay link + unlink.
+3. ESGF: check the cached index JSON for `globus:` URLs
+   (`esgf_cache.parquet`). For nodes without them, the collection id and the
+   `https_prefix` to `path_prefix` mapping, checked on one file on both sides.
+4. GDEX: collection id and the access terms for ds633.x.
+
+```bash
+G="--repairs manifests/repairs/<date>.yaml --staging-root /proj/cmip6/tmp/staging"
+uv run scripts/download_globus.py login
+uv run scripts/download_globus.py plan $G --https-out manifests/repairs/<date>-https.yaml
+# review: files and GB per source collection, the HTTPS remainder and why
+uv run scripts/download_globus.py submit $G --tasks $R/globus_tasks.parquet --execute
+uv run scripts/download_globus.py status --tasks $R/globus_tasks.parquet
+# all tasks SUCCEEDED or FAILED (finalize refuses while one runs):
+uv run scripts/download_globus.py finalize $G --tasks $R/globus_tasks.parquet --log $R/download.parquet
+# large batches: check status first, then
+sbatch --export=ALL,MANIFEST_ARG=--repairs,MANIFEST=manifests/repairs/<date>.yaml,STAGING=/proj/cmip6/tmp/staging,LOG=$R/download.parquet \
+    slurm/finalize_globus.sbatch
+# the HTTPS remainder, if any, as usual:
+uv run scripts/download_esgf.py --repairs manifests/repairs/<date>-https.yaml ...
+```
+
+A failed task leaves files without a `.part` or with a partial one; resubmit
+(`submit` again: done files are skipped), then `finalize` again. Files that
+fail `finalize` stay as `.bad`, as with HTTPS.
+
+Rollout ladder (outputs in `runs/<date>_G*`; record results in
+`audit-findings.md`):
+
+| Level | Target | Gate |
+|---|---|---|
+| G0 | `plan` on a pending repairs manifest; Globus ls of source and destination | every item mapped or in the remainder with a reason |
+| G1 | one ESGF file that already has an HTTPS copy, into a scratch dir under staging | `downloaded`; sha256 equals ESGF's and the HTTPS copy; mtime and owner as expected |
+| G2 | one pending repair dataset | `finalize` all ok; `plan_moves.py repairs --verify` passes; `apply_moves.py --limit 2` |
+| G3 | EC-Earth3-CC | resubmit after an interruption skips done files; Slurm `finalize`; `check_nc` on touched dirs |
+| G-E1 | one GDEX ERA5 file | compare with the store's CDS file for the same variable and month (names, grid, values), then decide the layout |
+
+**New versions and new datasets** (both write repairs manifests and go
+through the same download and section 7 install):
+
+- `plan_repairs.py --fetch-new-versions`: every file of the latest ESGF
+  version of each superseded dataset, into its own `v<date>` dir (reason
+  `new_version`). Adds files only; what happens to the old version is a
+  separate decision.
+- `scripts/plan_additions.py --core manifests/core.yaml --scan $R/scan
+  --index-url $IDX --work $R/additions --out manifests/repairs/<date>-additions.yaml`:
+  datasets that match `core.yaml` and that the store doesn't hold in any
+  version. It takes the newest usable version (reason `new_dataset`).
+  Needs requirements in `core.yaml` (empty today).
 
 ## 7. Moves (written approval required)
 
@@ -453,6 +517,16 @@ can't, ask whether there is a transfer partition (`sinfo -s`).
 - Staging is `/proj/cmip6/tmp/staging`: same filesystem as the data (install
   moves are `link` + `unlink`), outside `/proj/cmip6/data`. The download
   scripts refuse a staging root inside or above `/proj/cmip6/data`.
+
+**Products on a Globus collection** (e.g. NCAR GDEX): set `source: {kind:
+globus, base_url: globus://<key>/<path>/}`, where `<key>` is a source in
+`manifests/globus.yaml`. `plan_product.py` then lists each directory with
+Globus ls, which gives exact sizes and mtimes (no HEAD), and writes
+`globus://` URLs to the fetch manifest. Download with `download_globus.py
+--fetch` (section 6, "Globus transfers"); `download_product.py` refuses
+`globus://` items. Install and confirm as above. ERA5 from GDEX waits on
+rollout level G-E1 (its files are not in the CDS layout of the `era5`
+tree).
 
 ## Non-CMIP6 trees
 

@@ -69,6 +69,8 @@ def main(argv: list[str] | None = None, opener: Opener | None = None) -> int:
     args = ap.parse_args(argv)
 
     m = load(args.fetch, FetchManifest)
+    if any(i.url.startswith("globus://") for i in m.items):
+        ap.error("globus:// items: use scripts/download_globus.py --fetch")
     total_gb = sum(i.size_bytes or 0 for i in m.items) / 1e9
     if total_gb > SLURM_GB and "SLURM_JOB_ID" not in os.environ:
         print(

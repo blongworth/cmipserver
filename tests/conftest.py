@@ -222,7 +222,8 @@ class FakeIndex:
 
     Docs are shaped like real esg-search records (list-valued facets,
     ``url`` as ``"<url>|<mime>|<service>"``). Matching: ``type`` plus every
-    facet param must be in the doc's list. Pages by ``offset``/``limit``.
+    facet param given must be in the doc's list; ``latest=true`` keeps
+    latest docs only. Pages by ``offset``/``limit``.
     """
 
     def __init__(self, docs: list[dict]) -> None:
@@ -246,7 +247,9 @@ class FakeIndex:
                     "variable_id",
                     "grid_label",
                 )
+                if k in params
             )
+            and (params.get("latest") != "true" or d.get("latest"))
         ]
         off, lim = int(params["offset"]), int(params["limit"])
         return {

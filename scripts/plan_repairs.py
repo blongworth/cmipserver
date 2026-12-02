@@ -20,7 +20,7 @@ from pathlib import Path
 import polars as pl
 
 from whoi_cmip.manifest import RepairManifest, dump
-from whoi_cmip.repairs import plan, summary_markdown
+from whoi_cmip.repairs import new_version_actions, plan, summary_markdown
 
 
 def _read(d: str | None, pattern: str) -> pl.DataFrame | None:
@@ -40,6 +40,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--checksums", help="dir of checksums_*.parquet")
     ap.add_argument("--gaps", help="find_gaps.py output dir")
     ap.add_argument("--out", required=True, help="repairs YAML to write")
+    ap.add_argument(
+        "--fetch-new-versions",
+        action="store_true",
+        help="also download the latest version of superseded datasets (adds files only)",
+    )
     args = ap.parse_args(argv)
 
     esgf = Path(args.esgf)
@@ -51,11 +56,20 @@ def main(argv: list[str] | None = None) -> int:
         checksums=_read(args.checksums, "checksums_*.parquet"),
         gap_issues=_read(args.gaps, "gap_issues.parquet"),
     )
+    if args.fetch_new_versions:
+        actions += new_version_actions(
+            pl.read_parquet(esgf / "esgf_compare.parquet"),
+            pl.read_parquet(esgf / "esgf_files.parquet"),
+        )
+        order = {"redownload": 0, "quarantine": 1, "report_only": 2}
+        actions.sort(key=lambda a: order[a.action])
     inputs = {
         k: str(Path(v).resolve())
         for k, v in vars(args).items()
-        if k != "out" and v is not None
+        if k != "out" and isinstance(v, str)
     }
+    if args.fetch_new_versions:
+        inputs["fetch_new_versions"] = "true"
     m = RepairManifest(
         created=datetime.now(UTC),
         created_by=f"plan_repairs.py ({getpass.getuser()})",

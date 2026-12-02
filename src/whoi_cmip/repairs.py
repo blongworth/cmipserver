@@ -24,6 +24,13 @@ Rules:
 - ``report_only`` per dataset: ``retracted``, ``superseded``,
   ``dataset_not_on_esgf``; per file: ``attr_mismatch``; per issue: time
   ``gap``/``overlap``/``duplicate`` from ``find_gaps``.
+- Opt-in (``new_version_actions``, ``plan_repairs.py --fetch-new-versions``):
+  every file of a superseded dataset's latest ESGF version is a
+  ``redownload`` (reason ``new_version``) into its own ``v<date>`` DRS dir.
+  It only adds files; the old version stays until a separate decision.
+- New datasets (``addition_actions``, ``plan_additions.py``): every file of
+  the newest usable version of a ``core.yaml`` dataset not held at all
+  (``redownload``, reason ``new_dataset``).
 
 Nothing here touches files. Downloads and moves read the manifest later.
 """
@@ -171,6 +178,7 @@ def plan(
                         drs_rel_path=drs_rel,
                         url=r["esgf_url"],
                         mirrors=_mirrors(r["esgf_url"], r.get("esgf_urls")),
+                        globus=r.get("esgf_globus_urls") or [],
                         checksum=r["esgf_checksum"],
                         checksum_type=r["esgf_checksum_type"],
                         size_bytes=r["esgf_size"],
@@ -237,6 +245,7 @@ def plan(
                     drs_rel_path=drs_rel,
                     url=r["url"],
                     mirrors=_mirrors(r["url"], r.get("urls")),
+                    globus=r.get("globus_urls") or [],
                     checksum=r["checksum"],
                     checksum_type=r["checksum_type"],
                     size_bytes=r["size_bytes"],
@@ -329,6 +338,81 @@ def plan(
             a.drs_rel_path or "",
         ),
     )
+
+
+def _fetch_actions(rows: pl.DataFrame, reason: str) -> list[RepairAction]:
+    """``redownload`` (``reason``) per ESGF file row into its DRS path, or
+    ``report_only`` (``<reason>_no_usable_esgf_record``) if the record has no
+    url or checksum or is retracted."""
+    if "globus_urls" not in rows.columns:  # written before globus_urls
+        rows = rows.with_columns(globus_urls=pl.lit([], pl.List(pl.String)))
+    actions = []
+    for r in rows.sort(*QUERY_FACETS, "version", "name").iter_rows(named=True):
+        r = {**r, "esgf_version": r["version"]}
+        drs_rel = _drs_rel(r)
+        ev = _clean({"esgf_size": r["size_bytes"], "esgf_version": r["version"]})
+        if r["url"] and r["checksum"] and drs_rel and not r["retracted"]:
+            actions.append(
+                RepairAction(
+                    action="redownload",
+                    reason=reason,
+                    dataset_id=_dataset_id(r),
+                    drs_rel_path=drs_rel,
+                    url=r["url"],
+                    mirrors=_mirrors(r["url"], r.get("urls")),
+                    globus=r.get("globus_urls") or [],
+                    checksum=r["checksum"],
+                    checksum_type=r["checksum_type"],
+                    size_bytes=r["size_bytes"],
+                    evidence=ev,
+                )
+            )
+        else:
+            actions.append(
+                RepairAction(
+                    action="report_only",
+                    reason=f"{reason}_no_usable_esgf_record",
+                    dataset_id=_dataset_id(r),
+                    evidence={**ev, "name": r["name"]},
+                )
+            )
+    return actions
+
+
+def new_version_actions(
+    esgf_compare: pl.DataFrame, esgf_files: pl.DataFrame
+) -> list[RepairAction]:
+    """Every file of the latest ESGF version of each superseded dataset we
+    hold no copy of (reason ``new_version``)."""
+    queried = esgf_compare.filter(pl.col("esgf_status") != "not_queried")
+    held = queried.select(*QUERY_FACETS, "version").unique()
+    want = (
+        queried.filter(pl.col("superseded"), pl.col("latest_version").is_not_null())
+        .select(*QUERY_FACETS, pl.col("latest_version").alias("version"))
+        .unique()
+        .join(held, on=[*QUERY_FACETS, "version"], how="anti")
+    )
+    rows = esgf_files.join(want, on=[*QUERY_FACETS, "version"], how="semi")
+    return _fetch_actions(rows, "new_version")
+
+
+def addition_actions(
+    esgf_datasets: pl.DataFrame, esgf_files: pl.DataFrame
+) -> list[RepairAction]:
+    """Every file of each dataset's newest usable version: the one flagged
+    latest, else the newest not retracted (reason ``new_dataset``)."""
+    ok = esgf_datasets.filter(~pl.col("retracted"))
+    pick = (
+        ok.sort("version")
+        .group_by(QUERY_FACETS)
+        .agg(
+            latest=pl.col("version").filter(pl.col("latest")).max(),
+            newest=pl.col("version").max(),
+        )
+        .select(*QUERY_FACETS, version=pl.coalesce("latest", "newest"))
+    )
+    rows = esgf_files.join(pick, on=[*QUERY_FACETS, "version"], how="semi")
+    return _fetch_actions(rows, "new_dataset")
 
 
 def summary_markdown(actions: list[RepairAction], title: str) -> str:

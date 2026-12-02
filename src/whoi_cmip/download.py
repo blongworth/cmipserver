@@ -207,6 +207,20 @@ def download_one(
     else:
         res.error = " | ".join(errors) or "no url"
         return res
+    return finish_part(part, dst, a, check, res)
+
+
+def finish_part(
+    part: Path,
+    dst: Path,
+    a: Item,
+    check: Check | None = None,
+    res: Result | None = None,
+) -> Result:
+    """Verify a finished ``.part`` and rename it to ``dst``, or to ``.bad`` if
+    it fails. Never overwrites ``dst``. Shared by HTTPS and Globus."""
+    if res is None:
+        res = Result(a.rel_path, str(dst), "error", a.size_bytes)
     ok, bad_status, digest, err = _verify(part, a, check)
     res.digest, res.error = digest or None, err
     if not ok:

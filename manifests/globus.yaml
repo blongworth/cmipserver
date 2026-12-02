@@ -1,0 +1,40 @@
+# Globus collections (schema: whoi_cmip.manifest.GlobusConfig).
+# Used by scripts/download_globus.py. Collection ids are not secrets; tokens
+# never go here (the Globus SDK keeps them under ~/.globus).
+#
+# FILL IN before first use (docs/audit-runbook.md 6, "Globus transfers"):
+# every `id: null` below. Leave a source's id null until it is confirmed;
+# its files then stay in the HTTPS remainder.
+schema_version: 1
+# Native app client id: app.globus.org > Settings > Developers >
+# "Register a thick client or script". Not a secret.
+client_id: null
+
+# VAST. staging_root (path on hydra) and collection_path (the same directory
+# as the collection shows it) must point at the same place.
+destination:
+  id: null
+  note: VAST collection; confirm path mapping and write access to staging
+  data_access: true  # CONFIRM: GCS v5 mapped collection
+  staging_root: /proj/cmip6/tmp/staging
+  collection_path: /proj/cmip6/tmp/staging  # CONFIRM
+
+sources:
+  # ESGF data nodes. Index records may carry a `globus:<id>/<path>` URL; if
+  # not, https_prefix -> path_prefix maps the HTTPS URL onto the collection.
+  # Fill in https_prefix/path_prefix only after checking one file's path on
+  # both sides (rollout G0).
+  esgf_ornl:
+    id: null
+    note: ORNL ESGF data node
+  esgf_anl:
+    id: null
+    note: ANL ESGF data node
+  esgf_llnl:
+    id: null
+    note: LLNL ESGF data node (css03_data)
+  # NCAR GDEX (formerly RDA): ERA5 ds633.x. Product base_url:
+  # globus://gdex/<path>/
+  gdex:
+    id: null
+    note: NCAR GDEX; confirm access terms for ds633.x

@@ -213,3 +213,67 @@ def test_redownload_lists_mirrors():
         "b.nc": ["https://mirror.invalid/b.nc"],
         "c.nc": ["https://mirror.invalid/c.nc"],
     }
+
+
+def test_new_version_actions():
+    from whoi_cmip.esgf import ESGF_FILES_SCHEMA
+    from whoi_cmip.repairs import new_version_actions
+
+    facets = dict.fromkeys(QUERY_FACETS, "x")
+    other = {**facets, "source_id": "y"}
+    cmp_ = pl.DataFrame(
+        [
+            {
+                **facets,
+                "version": "v1",
+                "esgf_status": "ok",
+                "superseded": True,
+                "latest_version": "v2",
+            },
+            # latest already held: nothing to fetch
+            {
+                **other,
+                "version": "v2",
+                "esgf_status": "ok",
+                "superseded": True,
+                "latest_version": "v2",
+            },
+        ]
+    )
+
+    def f(fac, version, name, **kw):
+        row = dict.fromkeys(ESGF_FILES_SCHEMA)
+        row.update(
+            fac,
+            version=version,
+            name=name,
+            activity_id="CMIP",
+            institution_id="I",
+            size_bytes=1,
+            checksum="c",
+            checksum_type="SHA256",
+            url=f"https://n/{name}",
+            urls=[],
+            globus_urls=[f"globus:g/{name}"],
+            retracted=False,
+        )
+        row.update(kw)
+        return row
+
+    files = pl.DataFrame(
+        [
+            f(facets, "v1", "old.nc"),
+            f(facets, "v2", "a.nc"),
+            f(facets, "v2", "b.nc", checksum=None),
+            f(other, "v2", "c.nc"),
+        ],
+        schema=ESGF_FILES_SCHEMA,
+        orient="row",
+    )
+    acts = new_version_actions(cmp_, files)
+    assert [(a.action, a.reason) for a in acts] == [
+        ("redownload", "new_version"),
+        ("report_only", "new_version_no_usable_esgf_record"),
+    ]
+    assert acts[0].drs_rel_path == "CMIP/I/x/x/x/x/x/x/v2/a.nc"
+    assert acts[0].globus == ["globus:g/a.nc"]

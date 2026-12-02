@@ -10,6 +10,8 @@
   fetch (ERA5) leave out ``source`` and may use ``{date:...}`` file names.
 - ``fetch/<date>-<product>.yaml``: files to download for a product (generated
   by ``plan_product.py``; only files missing from the store).
+- ``globus.yaml``: Globus collections: the VAST staging destination and the
+  upstream sources (hand-written; collection ids only, never tokens).
 
 Unknown keys are errors, so typos fail loudly.
 """
@@ -101,6 +103,9 @@ class RepairAction(_Strict):
     # other copies of the same file (ESGF replicas), tried in order if ``url``
     # fails; every copy is checked against the same checksum
     mirrors: list[str] = Field(default_factory=list)
+    # Globus copies (ESGF ``globus:<collection>/<path>``), original first;
+    # used by download_globus.py, ignored by download_esgf.py
+    globus: list[str] = Field(default_factory=list)
     checksum: str | None = None
     checksum_type: str | None = None
     size_bytes: int | None = None
@@ -238,16 +243,24 @@ def _token(v: str) -> str:
 
 
 class Source(_Strict):
-    # Fetcher plugin. Later: "cds" (ERA5), "esgf".
-    kind: Literal["https_index"]
+    # Fetcher plugin. https_index: autoindex pages, base_url https://.../
+    # globus: a collection in globus.yaml, base_url globus://<key>/<path>/
+    # (listed with Globus ls; downloaded with download_globus.py).
+    # Later: "cds" (ERA5).
+    kind: Literal["https_index", "globus"]
     base_url: str
 
-    @field_validator("base_url")
-    @classmethod
-    def _url(cls, v: str) -> str:
-        if not v.startswith("https://") or not v.endswith("/"):
-            raise ValueError(f"base_url must be https:// and end with '/': {v!r}")
-        return v
+    @model_validator(mode="after")
+    def _url(self) -> Source:
+        scheme = {"https_index": "https://", "globus": "globus://"}[self.kind]
+        v = self.base_url
+        if not v.startswith(scheme) or not v.endswith("/"):
+            raise ValueError(
+                f"{self.kind} base_url must start with {scheme} and end with '/': {v!r}"
+            )
+        if self.kind == "globus" and not GLOBUS_URL.match(v):
+            raise ValueError(f"globus base_url must be globus://<key>/<path>/: {v!r}")
+        return self
 
 
 class GroupExpect(_Strict):
@@ -480,6 +493,99 @@ class FetchManifest(_Strict):
         if dup:
             raise ValueError(f"duplicate rel_path: {sorted(dup)[:5]}")
         return self
+
+
+# --- globus.yaml -------------------------------------------------------------
+
+# Product URLs: globus://<source key in globus.yaml>/<path on the collection>
+GLOBUS_URL = re.compile(r"^globus://(?P<key>[A-Za-z0-9_-]+)(?P<path>/.*)$")
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _check_uuid(v: str | None) -> str | None:
+    if v is not None and not _UUID.match(v):
+        raise ValueError(f"collection id must be a lowercase UUID: {v!r}")
+    return v
+
+
+class GlobusSource(_Strict):
+    """An upstream collection. ``id`` None: not known yet (files that need it
+    stay in the HTTPS remainder)."""
+
+    id: str | None = None
+    note: str | None = None
+    # GCS v5 mapped collection: needs the data_access consent at login.
+    # Leave False for collections that don't support it (older endpoints).
+    data_access: bool = False
+    # ESGF HTTPS URL prefix served by this collection, and the collection path
+    # it maps to: <https_prefix>X -> <path_prefix>X. For index records with no
+    # ``globus:`` URL.
+    https_prefix: str | None = None
+    path_prefix: str = "/"
+
+    @field_validator("id")
+    @classmethod
+    def _uuid(cls, v: str | None) -> str | None:
+        return _check_uuid(v)
+
+    @model_validator(mode="after")
+    def _prefixes(self) -> GlobusSource:
+        if self.https_prefix is not None and not (
+            self.https_prefix.startswith("https://") and self.https_prefix.endswith("/")
+        ):
+            raise ValueError(
+                f"https_prefix must be https://.../: {self.https_prefix!r}"
+            )
+        if not (self.path_prefix.startswith("/") and self.path_prefix.endswith("/")):
+            raise ValueError(
+                f"path_prefix must start and end with '/': {self.path_prefix!r}"
+            )
+        return self
+
+
+class GlobusDestination(_Strict):
+    """The VAST collection. ``staging_root`` (local path) is the same
+    directory as ``collection_path`` seen through the collection."""
+
+    id: str | None = None
+    note: str | None = None
+    # GCS v5 mapped collection: needs the data_access consent at login.
+    # Leave False for collections that don't support it (older endpoints).
+    data_access: bool = False
+    staging_root: str
+    collection_path: str
+
+    @field_validator("id")
+    @classmethod
+    def _uuid(cls, v: str | None) -> str | None:
+        return _check_uuid(v)
+
+    @field_validator("staging_root", "collection_path")
+    @classmethod
+    def _abs(cls, v: str) -> str:
+        return _check_abs(v.rstrip("/") or "/")
+
+
+class GlobusConfig(_Strict):
+    schema_version: Literal[1] = 1
+    # Native app client id (app.globus.org, "Register a thick client"). Not a
+    # secret. Tokens live in the Globus SDK's storage under ~/.globus.
+    client_id: str | None = None
+    destination: GlobusDestination
+    sources: dict[str, GlobusSource] = Field(default_factory=dict)
+
+    @field_validator("client_id")
+    @classmethod
+    def _uuid(cls, v: str | None) -> str | None:
+        return _check_uuid(v)
+
+    @field_validator("sources")
+    @classmethod
+    def _keys(cls, v: dict[str, GlobusSource]) -> dict[str, GlobusSource]:
+        for k in v:
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", k):
+                raise ValueError(f"source key must match [A-Za-z0-9_-]+: {k!r}")
+        return v
 
 
 # --- catalogs.yaml -----------------------------------------------------------

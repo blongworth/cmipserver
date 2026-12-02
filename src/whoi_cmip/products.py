@@ -177,20 +177,26 @@ def remote_status(
     progress: Callable[[str], None] | None = None,
 ) -> pl.DataFrame:
     """``expected`` plus ``UPSTREAM_SCHEMA`` columns. Each remote directory is
-    listed once; listed files are HEADed for exact size and mtime."""
+    listed once (autoindex page, or ``remote.list_dir`` if the remote has one,
+    e.g. ``globus.GlobusRemote``). Listed files without an exact size in the
+    listing are HEADed for exact size and mtime."""
     rows = expected.to_dicts()
+    lister = getattr(remote, "list_dir", None) or (
+        lambda url: list_https_index(url, remote)
+    )
     listed: dict[str, dict[str, dict]] = {}
     for d in sorted({str(PurePosixPath(r["remote_path"]).parent) for r in rows}):
         if progress:
             progress(f"list {d}/")
-        listed[d] = {e["name"]: e for e in list_https_index(f"{base_url}{d}/", remote)}
+        listed[d] = {e["name"]: e for e in lister(f"{base_url}{d}/")}
     for r in rows:
         p = PurePosixPath(r["remote_path"])
-        e = listed[str(p.parent)].get(p.name)
-        r["in_upstream"] = e is not None
-        r["size_approx"] = e["size_approx"] if e else None
-        r["size_bytes"] = r["remote_mtime"] = None
-    todo = [r for r in rows if r["in_upstream"]]
+        e = listed[str(p.parent)].get(p.name) or {}
+        r["in_upstream"] = bool(e)
+        r["size_approx"] = e.get("size_approx")
+        r["size_bytes"] = e.get("size_bytes")
+        r["remote_mtime"] = e.get("remote_mtime")
+    todo = [r for r in rows if r["in_upstream"] and r["size_bytes"] is None]
     if progress:
         progress(f"HEAD {len(todo)} files")
     with ThreadPoolExecutor(workers) as ex:

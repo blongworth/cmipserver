@@ -57,6 +57,8 @@ ESGF_FILES_SCHEMA = {
     "url": pl.String,
     # every HTTP URL: the original's first, then replicas (download fallback)
     "urls": pl.List(pl.String),
+    # Globus copies (``globus:<collection>/<path>``), original first
+    "globus_urls": pl.List(pl.String),
     "data_node": pl.String,
     "n_replicas": pl.Int64,
     "latest": pl.Boolean,
@@ -238,6 +240,25 @@ def _base_params(facets: dict, typ: str) -> dict:
     }
 
 
+def discover(fetcher: Fetcher, url: str, facets: dict[str, str]) -> list[dict]:
+    """Datasets (``QUERY_FACETS`` combinations) on ESGF matching ``facets``
+    (any CMIP6 DRS facet; facets left out match anything), latest and not
+    retracted unless a ``version`` is given. Sorted, unique."""
+    params = {"type": "Dataset", "project": "CMIP6", "distrib": "true"}
+    for k, v in facets.items():
+        params[k] = v.removeprefix("v") if k == "version" else v
+    if "version" not in facets:
+        params["latest"] = "true"
+    found = set()
+    for d in search_all(fetcher, url, params):
+        if d.get("retracted"):
+            continue
+        key = tuple(_first(d.get(f)) for f in QUERY_FACETS)
+        if all(key):
+            found.add(key)
+    return [dict(zip(QUERY_FACETS, k)) for k in sorted(found)]
+
+
 def dataset_records(facets: dict, docs: list[dict]) -> list[dict]:
     """Collapse Dataset docs (one per replica) to one row per version."""
     by_ver: dict[str, dict] = {}
@@ -276,11 +297,21 @@ def _http_url(urls) -> str | None:
     return None
 
 
+def _globus_urls(urls) -> list[str]:
+    out = []
+    for u in urls or []:
+        parts = u.split("|")
+        if parts[0].startswith("globus:") or (len(parts) >= 3 and parts[2] == "Globus"):
+            out.append(parts[0])
+    return out
+
+
 def file_records(facets: dict, docs: list[dict]) -> list[dict]:
     """Collapse File docs (one per replica) to one row per (version, name).
     The original (``replica: false``) supplies checksum and URL when there is
     one; otherwise the first replica with an HTTP URL. ``urls`` lists every
-    HTTP URL, the original's first, for a download to fall back on."""
+    HTTP URL, the original's first, for a download to fall back on;
+    ``globus_urls`` the same for Globus URLs."""
     out: dict[tuple, dict] = {}
     for d in sorted(docs, key=lambda d: bool(d.get("replica", False))):
         ds_id = (d.get("dataset_id") or "").split("|")[0]
@@ -292,6 +323,9 @@ def file_records(facets: dict, docs: list[dict]) -> list[dict]:
             out[k]["n_replicas"] += 1
             if url and url not in out[k]["urls"]:
                 out[k]["urls"].append(url)
+            for g in _globus_urls(d.get("url")):
+                if g not in out[k]["globus_urls"]:
+                    out[k]["globus_urls"].append(g)
             if out[k]["url"] is None and url:
                 out[k]["url"] = url
                 out[k]["data_node"] = d.get("data_node")
@@ -310,6 +344,7 @@ def file_records(facets: dict, docs: list[dict]) -> list[dict]:
             "tracking_id": _first(d.get("tracking_id")),
             "url": url,
             "urls": [url] if url else [],
+            "globus_urls": _globus_urls(d.get("url")),
             "data_node": d.get("data_node"),
             "n_replicas": 1,
             "latest": bool(d.get("latest", False)),
@@ -537,6 +572,8 @@ def compare(
             .then(pl.concat_list("url"))
             .otherwise(pl.lit([], pl.List(pl.String)))
         )
+    if "globus_urls" not in esgf_files.columns:  # written before globus_urls
+        esgf_files = esgf_files.with_columns(globus_urls=pl.lit([], pl.List(pl.String)))
     ds = esgf_datasets
     latest = (
         ds.sort("version")
@@ -559,6 +596,7 @@ def compare(
         pl.col("checksum_type").alias("esgf_checksum_type"),
         pl.col("url").alias("esgf_url"),
         pl.col("urls").alias("esgf_urls"),
+        pl.col("globus_urls").alias("esgf_globus_urls"),
     )
     queried = (
         (local.select(QUERY_FACETS).unique() if queried is None else queried)
@@ -673,6 +711,7 @@ def compare(
             "esgf_checksum_type",
             "esgf_url",
             "esgf_urls",
+            "esgf_globus_urls",
             "latest_version",
             "superseded",
             "retracted",

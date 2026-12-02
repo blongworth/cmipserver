@@ -42,7 +42,13 @@ from pathlib import Path
 import polars as pl
 
 from whoi_cmip import products
-from whoi_cmip.manifest import FetchManifest, ProductManifest, dump, load
+from whoi_cmip.manifest import (
+    FetchManifest,
+    GlobusConfig,
+    ProductManifest,
+    dump,
+    load,
+)
 
 
 def report_md(m: ProductManifest, status: pl.DataFrame, v: str, args) -> str:
@@ -88,6 +94,11 @@ def main(argv: list[str] | None = None, remote: products.Remote | None = None) -
     ap.add_argument("--fetch-out", help="fetch manifest YAML (missing files)")
     ap.add_argument("--scan", help="dir of holdings_*.parquet: look for duplicates")
     ap.add_argument("--offline", action="store_true", help="skip the remote listing")
+    ap.add_argument(
+        "--globus-config",
+        default="manifests/globus.yaml",
+        help="Globus collections (products with a globus source)",
+    )
     ap.add_argument("--workers", type=int, default=8, help="parallel HEAD requests")
     ap.add_argument("--group", action="append", help="only these remote_dirs")
     ap.add_argument("--variable", action="append", help="only these variables")
@@ -114,6 +125,11 @@ def main(argv: list[str] | None = None, remote: products.Remote | None = None) -
         ap.error("no expected files left after --group/--variable/--years")
     print(f"{m.product}: {exp.height} expected files", file=sys.stderr)
     if not args.offline:
+        if remote is None and m.source.kind == "globus":
+            from whoi_cmip import globus
+
+            cfg = load(args.globus_config, GlobusConfig)
+            remote = globus.GlobusRemote(cfg, globus.SdkTransfer(cfg))
         exp = products.remote_status(
             exp,
             m.source.base_url,
