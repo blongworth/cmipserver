@@ -1190,7 +1190,12 @@ def test_load_ncinfo_last_dir_wins(tmp_path):
         return d
 
     audit = write(tmp_path / "audit", [("/s/a.nc", "empty"), ("/s/b.nc", "ok")])
-    recheck = write(tmp_path / "recheck", [("/s/a.nc", "ok")])
+    recheck = tmp_path / "recheck"
+    recheck.mkdir()
+    # a newer check_nc writes more columns than the audit's
+    pl.DataFrame(
+        {"path": ["/s/a.nc"], "nc_status": ["ok"], "attr_title": ["t"]}
+    ).write_parquet(recheck / "ncinfo_x.parquet")
     got = dict(
         generic.load_ncinfo([audit, recheck])
         .select("path", "nc_status")
