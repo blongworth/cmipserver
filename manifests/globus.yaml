@@ -28,12 +28,14 @@ sources:
   # not, https_prefix -> path_prefix maps the HTTPS URL onto the collection.
   # Fill in https_prefix/path_prefix only after checking one file's path on
   # both sides (rollout G0).
+  # ids from globus: URLs in the ORNL bridge's File records (CAS-ESM2-0
+  # cache, checked 2026-12-02); paths there start /css03_data/CMIP6/...
   esgf_ornl:
-    id: null
-    note: ORNL ESGF data node
+    id: dea29ae8-bb92-4c63-bdbc-260522c92fe8
+    note: ORNL ESGF data node (esgf-node.ornl.gov)
   esgf_anl:
-    id: null
-    note: ANL ESGF data node
+    id: 8896f38e-68d1-4708-bce4-b1b3a3405809
+    note: ANL ESGF data node (eagle.alcf.anl.gov)
   esgf_llnl:
     id: null
     note: LLNL ESGF data node (css03_data)

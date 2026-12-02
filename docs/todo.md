@@ -271,9 +271,9 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
 - [ ] **Globus setup** (`manifests/globus.yaml`, runbook 6). Done
   2026-12-02: native app `client_id` (`whoi-cmip`); VAST destination
   (mapped collection, `/cmip6/tmp/staging`, writes owned by the signed-in
-  account). Left: whether the ORNL bridge returns `globus:` URLs (check
-  `esgf_cache.parquet`), else ESGF node collection ids and `https_prefix`
-  mappings; GDEX collection id and ds633.x terms.
+  account); the ORNL bridge returns `globus:` URLs in File records (ANL
+  `eagle.alcf.anl.gov` and ORNL collections, ids in `globus.yaml`). Left:
+  GDEX collection id and ds633.x terms.
 - [ ] Globus rollout ladder G0-G3 (runbook 6), then EC-Earth3-CC over
   Globus. Decide Globus or HTTPS per batch from `plan` (files and GB per
   source collection).
