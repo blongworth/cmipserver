@@ -220,9 +220,9 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   or versions (second source for the version map; were the empties ever
   non-empty?).
 - [ ] Julian-calendar datasets (3,728 files): confirm their gaps are real.
-- [ ] Confirm the ESGF `--index-url` from hydra. ORNL bridge
-  `https://esgf-node.ornl.gov/esgf-1-5-bridge` works from a laptop
-  (2026-11-30, runbook 4).
+- [x] ESGF `--index-url`: ORNL bridge
+  `https://esgf-node.ornl.gov/esgf-1-5-bridge`, used from hydra login nodes
+  and compute nodes (2026-11-30, runbook 4).
 - [x] Problem register run (2026-11-30, job 439584; `audit-findings.md`
   "Problem register"). 124 of 129 empty-file datasets are all empty.
 - [x] All-empty dirs are refilled from the latest ESGF version in place
@@ -235,9 +235,9 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   or quarantine without a replacement.
 - [x] `CAS-ESM2-0` repaired in place (2026-11-30): 33 empties re-downloaded,
   quarantined and replaced; `check_nc` 33/33 ok (`audit-findings.md`).
-- [ ] Rebuild, check and promote `whoi_cmip6` so the catalog picks up the
-  repaired CAS-ESM2-0 and SAM0-UNICON files (and the 71 new ones, which need
-  a rescan of `CMIP/SNU/SAM0-UNICON` first).
+- [x] `whoi_cmip6` rebuilt, checked and promoted with the repaired
+  CAS-ESM2-0 and SAM0-UNICON files, site rebuilt (2026-12-02). Post-repair
+  ncinfo passed after the L4 ncinfo (last dir wins); no rescan needed.
 - [x] `SAM0-UNICON` repaired (2026-11-30): 44 empties replaced, 71 missing
   files added (piControl `tasmax`, 1pctCO2 `sos`) via ORNL/ANL replicas;
   `check_nc` 14,623/14,623 ok (`audit-findings.md`).

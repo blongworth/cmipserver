@@ -333,3 +333,37 @@ def test_replica_urls_kept():
     (r,) = file_records(facets, [rep, orig])
     assert r["urls"][0] == r["url"]  # the original first
     assert r["urls"][1] == "https://mirror.invalid/a.nc"
+
+
+def test_rate_limit_retried():
+    import requests
+
+    from whoi_cmip.esgf import RequestsFetcher
+
+    class Resp:
+        def __init__(self, code, headers=None):
+            self.status_code, self.headers = code, headers or {}
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise requests.HTTPError(f"{self.status_code}")
+
+        def json(self):
+            return {"ok": True}
+
+    replies = [Resp(429, {"Retry-After": "40"}), Resp(503), Resp(200)]
+    slept = []
+    f = RequestsFetcher(sleep=slept.append)
+    f.session.get = lambda *a, **k: replies.pop(0)
+    assert f.get("u", {}) == {"ok": True}
+    assert slept == [40.0, 30.0]  # Retry-After honored, then backoff
+
+    # a client error other than 429 is not retried
+    f.session.get = lambda *a, **k: Resp(404)
+    with pytest.raises(requests.HTTPError):
+        f.get("u", {})
+
+    # rate limited every time: gives up after the last try
+    f.session.get = lambda *a, **k: Resp(429)
+    with pytest.raises(requests.HTTPError):
+        f.get("u", {})

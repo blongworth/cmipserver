@@ -69,29 +69,54 @@ class Fetcher(Protocol):
 
 
 class RequestsFetcher:
-    """Plain HTTP GET with retries. Generic User-Agent, no credentials."""
+    """Plain HTTP GET with retries. Generic User-Agent, no credentials.
 
-    def __init__(self, timeout: float = 120.0, retries: int = 3) -> None:
+    Retries connection errors, timeouts, server errors (5xx) and rate limits
+    (429, honoring a numeric ``Retry-After`` up to 5 minutes), backing off
+    15, 30, 60 s; other HTTP errors raise at once.
+    """
+
+    def __init__(
+        self,
+        timeout: float = 120.0,
+        retries: int = 4,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         import requests
 
         self.session = requests.Session()
         self.session.headers["User-Agent"] = "whoi-cmip (esgf inventory)"
         self.timeout = timeout
         self.retries = retries
+        self.sleep = sleep
+
+    @staticmethod
+    def _wait(attempt: int, retry_after: str | None = None) -> float:
+        base = 15.0 * 2**attempt
+        if retry_after and retry_after.strip().isdigit():
+            return min(max(base, float(retry_after)), 300.0)
+        return base
 
     def get(self, url: str, params: dict) -> dict:
         import requests
 
+        r = None
         for attempt in range(self.retries):
+            last = attempt == self.retries - 1
             try:
                 r = self.session.get(url, params=params, timeout=self.timeout)
-                if r.status_code < 500:
-                    r.raise_for_status()
-                    return r.json()
             except requests.ConnectionError, requests.Timeout:
-                if attempt == self.retries - 1:
+                if last:
                     raise
-            time.sleep(2**attempt * 5)
+                self.sleep(self._wait(attempt))
+                continue
+            if r.status_code == 429 or r.status_code >= 500:
+                if last:
+                    break
+                self.sleep(self._wait(attempt, r.headers.get("Retry-After")))
+                continue
+            r.raise_for_status()
+            return r.json()
         r.raise_for_status()
         return r.json()
 
