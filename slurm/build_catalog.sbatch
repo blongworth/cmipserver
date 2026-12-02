@@ -14,7 +14,9 @@
 #   J=$(sbatch --parsable ...smoke...); sbatch --dependency=afterok:$J ...full...
 #
 # Needs: OUT, NCINFO (one ncinfo dir, or several separated by ":", e.g.
-# $R/ncinfo_ocean_reanalysis:$R/ncinfo_cmems:$R/ncinfo_prism).
+# $R/ncinfo_ocean_reanalysis:$R/ncinfo_cmems:$R/ncinfo_prism). For a file in
+# several, the last dir wins: put re-checks after repairs after the audit's
+# ncinfo (e.g. $L4/ncinfo:$R/ncinfo_post).
 # Optional: MANIFEST (default manifests/catalogs.yaml),
 # PRODUCT (one product name), INCLUDE_DISABLED=1 (with PRODUCT: build it even
 # if not enabled yet), SUBTREE (crawl one subtree; cmip6 only; not ROOT, which

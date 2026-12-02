@@ -57,7 +57,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--ncinfo",
         action="append",
-        help="dir of ncinfo_*.parquet (repeatable): exclude nc_status != ok",
+        help="dir of ncinfo_*.parquet (repeatable; for a file in several, the "
+        "last dir wins, e.g. a re-check after repairs): exclude nc_status != ok",
     )
     ap.add_argument("--exclude-pattern", action="append", default=[], help="glob")
     ap.add_argument("--jobs", type=int, default=-1, help="joblib workers")

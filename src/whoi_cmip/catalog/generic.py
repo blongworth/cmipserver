@@ -243,16 +243,28 @@ def build_from_paths(
 def load_ncinfo(
     ncinfo_dirs: str | os.PathLike | list[str | os.PathLike],
 ) -> pl.LazyFrame:
-    """Every ``ncinfo_*.parquet`` in one dir or several (one per tree)."""
+    """Every ``ncinfo_*.parquet`` in one dir or several (one per tree).
+
+    One row per path: when a file appears in more than one dir, the row from
+    the dir given last wins, so a re-check after a repair (passed after the
+    original audit's ncinfo) replaces the stale status.
+    """
     if isinstance(ncinfo_dirs, (str, os.PathLike)):
         ncinfo_dirs = [ncinfo_dirs]
-    files = []
-    for d in ncinfo_dirs:
+    frames = []
+    for i, d in enumerate(ncinfo_dirs):
         found = sorted(Path(d).glob("ncinfo_*.parquet"))
         if not found:
             raise ValueError(f"no ncinfo_*.parquet in {d}")
-        files.extend(found)
-    return pl.scan_parquet(files)
+        frames.append(pl.scan_parquet(found).with_columns(_order=pl.lit(i)))
+    if len(frames) == 1:
+        return frames[0].drop("_order")
+    return (
+        pl.concat(frames, how="diagonal_relaxed")
+        .sort("_order", maintain_order=True)
+        .unique("path", keep="last", maintain_order=True)
+        .drop("_order")
+    )
 
 
 def build(

@@ -1179,3 +1179,30 @@ def test_check_catalog_open_kwargs(tmp_path):
     info = summarize_catalog.product_info(cats)
     assert info["hy"]["open_kwargs"] == {"drop_variables": ["tau"]}
     assert info["ec"]["open_kwargs"] == {"decode_times": False}
+
+
+def test_load_ncinfo_last_dir_wins(tmp_path):
+    def write(d, rows):
+        d.mkdir()
+        pl.DataFrame(
+            rows, schema={"path": pl.String, "nc_status": pl.String}, orient="row"
+        ).write_parquet(d / "ncinfo_x.parquet")
+        return d
+
+    audit = write(tmp_path / "audit", [("/s/a.nc", "empty"), ("/s/b.nc", "ok")])
+    recheck = write(tmp_path / "recheck", [("/s/a.nc", "ok")])
+    got = dict(
+        generic.load_ncinfo([audit, recheck])
+        .select("path", "nc_status")
+        .collect()
+        .iter_rows()
+    )
+    assert got == {"/s/a.nc": "ok", "/s/b.nc": "ok"}
+    # order matters: the stale status wins if given last
+    got = dict(
+        generic.load_ncinfo([recheck, audit])
+        .select("path", "nc_status")
+        .collect()
+        .iter_rows()
+    )
+    assert got["/s/a.nc"] == "empty"
