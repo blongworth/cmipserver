@@ -1,0 +1,23 @@
+# Globus rollout G1: one CAS-ESM2-0 file already in the store (repaired over
+# HTTPS 2026-11-30). Transfer into staging/g0 only; compare, never install.
+schema_version: 1
+created: '2026-12-02T18:51:55.323560Z'
+created_by: globus trial G1
+inputs:
+  repairs: manifests/repairs/2026-11-30-cas.yaml
+actions:
+- action: redownload
+  reason: globus_trial
+  dataset_id: CMIP6.CMIP.CAS.CAS-ESM2-0.1pctCO2.r1i1p1f1.Amon.pr.gn.v20201226
+  local_path: null
+  drs_rel_path: CMIP/CAS/CAS-ESM2-0/1pctCO2/r1i1p1f1/Amon/pr/gn/20201226/pr_Amon_CAS-ESM2-0_1pctCO2_r1i1p1f1_gn_020001-035012.nc
+  url: https://esg.iap.ac.cn/thredds/fileServer/esg_dataroot/CMIP6/CMIP/CAS/CAS-ESM2-0/1pctCO2/r1i1p1f1/Amon/pr/gn/v20201226/pr_Amon_CAS-ESM2-0_1pctCO2_r1i1p1f1_gn_020001-035012.nc
+  mirrors: []
+  globus:
+  - globus:8896f38e-68d1-4708-bce4-b1b3a3405809/css03_data/CMIP6/CMIP/CAS/CAS-ESM2-0/1pctCO2/r1i1p1f1/Amon/pr/gn/v20201226/pr_Amon_CAS-ESM2-0_1pctCO2_r1i1p1f1_gn_020001-035012.nc
+  checksum: e05d3ec2621b1408e619f4518a4cf7ff795a3d9bbbe967642689049c9ec18f32
+  checksum_type: SHA256
+  size_bytes: 237568336
+  evidence:
+    store_copy: /proj/cmip6/data/cmip6/CMIP/CAS/CAS-ESM2-0/1pctCO2/r1i1p1f1/Amon/pr/gn/20201226/pr_Amon_CAS-ESM2-0_1pctCO2_r1i1p1f1_gn_020001-035012.nc
+    from: 2026-11-30-cas.yaml
