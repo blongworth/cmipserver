@@ -176,7 +176,8 @@ def cmd_finalize(args, cfg, transfer) -> int:
             st is not None
             and st.filter(~pl.col("status").is_in(globus.TERMINAL)).height
         ):
-            print(st.filter(~pl.col("status").is_in(globus.TERMINAL)))
+            with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_width_chars=200):
+                print(st.filter(~pl.col("status").is_in(globus.TERMINAL)))
             print("refusing: tasks still running (a .part being written would fail)")
             return 1
     check = check_fetched if isinstance(m, FetchManifest) else None
