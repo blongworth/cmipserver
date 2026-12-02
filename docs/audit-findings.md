@@ -327,6 +327,59 @@ the 71 new ones are not in the L4 scan, covered by the read check). Records:
 `runs/2026-11-30_esgf_sam0/` on hydra, `manifests/repairs/2026-11-30-sam0.yaml`,
 `manifests/moves/2026-11-30-sam0.yaml`.
 
+### Globus transfers: G1 (2026-12-02, passed)
+Setup: VAST collection `6bd93eaf-…` is a mapped collection (root `/proj`;
+`/cmip6/tmp/staging` writable; folders made through Globus are owned by the
+signed-in hydra account). The ORNL bridge's File records carry `globus:`
+URLs: in the CAS-ESM2-0 cache (46 responses), ANL `eagle.alcf.anl.gov`
+(33 files) and ORNL `esgf-node.ornl.gov` (9); paths start
+`/css03_data/CMIP6/`. No `https_prefix` mapping is needed for these nodes.
+
+G1: one file already in the store (CAS-ESM2-0 1pctCO2 `Amon/pr`
+020001-035012, 237,568,336 B, repaired over HTTPS 2026-11-30), manifest
+`manifests/repairs/2026-12-02-globus-g1.yaml` (`globus_trial`, no
+`local_path`), into `/proj/cmip6/tmp/staging/g0`. Task
+`ae0bec1b-ee81-11f1-be59-02ffe3faed53` from ANL: `SUCCEEDED`, 1 file, 0
+faults. `finalize` run while the task was `ACTIVE` refused, as designed;
+after it finished: `downloaded`, size and SHA256 equal to ESGF
+(`e05d3ec2…f32`), the same checksum as the store copy. Not installed;
+the trial copy is to be removed. Records: `runs/2026-12-02_G1/` on hydra.
+
+### ESGF repair over Globus: EC-Earth3-CC (2026-12-02; G2 and G2b done, rest open)
+`check_esgf --issues --source-id EC-Earth3-CC` (ORNL bridge) and
+`plan_repairs`: 14,378 `redownload` (307.25 GB) + 14,378 `quarantine`
+(`nc_empty+size_mismatch`), exactly the register's EC-Earth3-CC empties;
+every placeholder matched a same-named file in the latest version
+(`v20210525` where checked), so no `missing_local`, `corrupt_not_on_esgf` or
+`version_unknown`. Repaired in place in the `1/` dirs. Manifest
+`manifests/repairs/2026-12-02-ec-earth3-cc.yaml`.
+
+G2 (historical, the one all-empty historical dataset: one file,
+`fx/areacella/gr/1/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc`,
+57,555 B): Globus from ORNL (task `0d8f8e27-ee85-11f1-8fb0-0effc6…`,
+`SUCCEEDED`, 0 faults); upstream mtime kept (2021-08-18); `finalize`
+`downloaded` (SHA256 equals ESGF); `plan_moves repairs --verify` 2
+`planned`; approved and applied, done=2, problems=0. The 0-byte placeholder
+(2022-02-03, owned by another account) is in quarantine. Read check:
+`areacella` in `m2`, sum 5.1006e14 m² (Earth's surface area). Records:
+`runs/2026-12-02_ecearth3cc/` on hydra,
+`manifests/repairs/2026-12-02-ec-earth3-cc-historical.yaml`,
+`manifests/moves/2026-12-02-ec-earth3-cc-historical.yaml`.
+Note: `plan_moves` reports `not_staged` if `finalize` hasn't run (files are
+still `.part`).
+
+G2b (1pctCO2 `Amon/clt`, one full all-empty dataset): 165 files, 0.89 GB,
+two Globus tasks (ORNL and ANL; one task 71 files, 382.9 MB at 34.8 MB/s).
+`finalize` 165 `downloaded` in 6.2 s (~145 MB/s hashing on the login node).
+Installed (330 moves: 165 quarantine + 165 install). Read check: 1,980
+monthly steps 1850-01 to 2014-12, `clt` in `%`, first-month global mean
+67.2. Manifest `manifests/repairs/2026-12-02-ec-earth3-cc-1pct-clt.yaml`.
+
+Estimate for the rest (~306 GB, ~14,200 files): transfer ~1.5-2.5 h (two
+source nodes in parallel; small files, so likely an upper bound),
+`finalize` and `plan_moves --verify` ~35-40 min each (Slurm). Over HTTPS
+the same batch would take days.
+
 ### Zero-byte files: 14,462 (open, Phase B repair worklist)
 2.0% of 732,134 files are 0 bytes (`nc_status = empty`): `EC-Earth3-CC` 14,378,
 `SAM0-UNICON` 44, `CAS-ESM2-0` 33, `KACE-1-0-G` 4, `CESM2-WACCM` 3.
@@ -878,5 +931,8 @@ Draft questions (not sent):
 | X4 scan | `era5`, `ocean_reanalysis`, `cmems`, `prism` (hydra arrays; era5 split by product) | 614,746 `.nc`, ~124.5 TB | 614,710 ok, 17 truncated, 19 empty | see X4 inventory, damaged files and header gap check |
 | DU | `/proj/cmip6/data`, 26 shards (`du_shard.sh`, job 358247, %16) | 1,346,890 `.nc` + 194,947 other | n/a | 266,870.6 GiB apparent; catalog vs disk differences equal the invalid lists; split rerun 358301 identical |
 | X catalogs | 8 generic products (hydra, one Slurm task each; BRAN2020 open check as an array), 2026-11-20 | 111,853 cataloged + 440 invalid | n/a | 34 datasets; counts equal X4; builds 4-7 s each; see "Non-CMIP6 catalogs"; `glorys12v1`, `soda3122` rebuilds identical to `live` |
+| G1 | Globus, one ESGF file from ANL into `staging/g0` (hydra login node), 2026-12-02 | 1 `.nc`, 0.24 GB | n/a | `downloaded`; SHA256 equals ESGF and the store copy; see "Globus transfers: G1" |
+| G2 | Globus, EC-Earth3-CC historical (1 all-empty dataset) from ORNL, through approved install, 2026-12-02 | 1 `.nc`, 57.6 kB | n/a | `downloaded`; 2 moves applied, problems=0; `areacella` sum 5.1006e14 m² |
+| G2b | Globus, EC-Earth3-CC 1pctCO2 `Amon/clt` (ORNL + ANL), through approved install, 2026-12-02 | 165 `.nc`, 0.89 GB | n/a | 34.8 MB/s per task; `finalize` 6.2 s; 330 moves; 1,980 steps 1850-2014 |
 
 In X2-X4, ncinfo rows equal the scan's `.nc` count.

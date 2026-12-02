@@ -275,7 +275,10 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   `eagle.alcf.anl.gov` and ORNL collections, ids in `globus.yaml`). Left:
   GDEX collection id and ds633.x terms.
 - [ ] Globus rollout ladder G0-G3 (runbook 6), then EC-Earth3-CC over
-  Globus. Decide Globus or HTTPS per batch from `plan` (files and GB per
+  Globus. G0, G1 and G2 passed 2026-12-02 (`audit-findings.md`, "Globus
+  transfers: G1" and "ESGF repair over Globus: EC-Earth3-CC"). G2b (one
+  full 1pctCO2 dataset, 165 files) passed too. Next: the remaining ~14,212
+  files (G3). Decide Globus or HTTPS per batch from `plan` (files and GB per
   source collection).
 - [ ] Later: an unattended Globus identity (client credentials) for
   scheduled updates, with IT and HPC sign-off; the secret goes in a file
