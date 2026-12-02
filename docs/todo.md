@@ -268,12 +268,12 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   finalize), `src/whoi_cmip/globus.py`, `manifests/globus.yaml`,
   `slurm/finalize_globus.sbatch`; `globus:` URLs kept in
   `esgf_files.globus_urls` and `RepairAction.globus`.
-- [ ] **Globus setup** (fill in `manifests/globus.yaml`, runbook 6): native
-  app `client_id`; VAST collection id, the collection path of staging,
-  `data_access`, write access and file ownership in staging; whether the
-  ORNL bridge returns `globus:` URLs (check `esgf_cache.parquet`), else ESGF
-  node collection ids and `https_prefix` mappings; GDEX collection id and
-  ds633.x terms.
+- [ ] **Globus setup** (`manifests/globus.yaml`, runbook 6). Done
+  2026-12-02: native app `client_id` (`whoi-cmip`); VAST destination
+  (mapped collection, `/cmip6/tmp/staging`, writes owned by the signed-in
+  account). Left: whether the ORNL bridge returns `globus:` URLs (check
+  `esgf_cache.parquet`), else ESGF node collection ids and `https_prefix`
+  mappings; GDEX collection id and ds633.x terms.
 - [ ] Globus rollout ladder G0-G3 (runbook 6), then EC-Earth3-CC over
   Globus. Decide Globus or HTTPS per batch from `plan` (files and GB per
   source collection).

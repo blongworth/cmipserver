@@ -3,21 +3,25 @@
 # never go here (the Globus SDK keeps them under ~/.globus).
 #
 # FILL IN before first use (docs/audit-runbook.md 6, "Globus transfers"):
-# every `id: null` below. Leave a source's id null until it is confirmed;
-# its files then stay in the HTTPS remainder.
+# every source `id: null` below. Leave a source's id null
+# until it is confirmed; its files then stay in the HTTPS remainder.
 schema_version: 1
 # Native app client id: app.globus.org > Settings > Developers >
 # "Register a thick client or script". Not a secret.
-client_id: null
+client_id: 7a071806-1700-42ed-a8f3-1f96347943a0
 
 # VAST. staging_root (path on hydra) and collection_path (the same directory
 # as the collection shows it) must point at the same place.
 destination:
-  id: null
-  note: VAST collection; confirm path mapping and write access to staging
-  data_access: true  # CONFIRM: GCS v5 mapped collection
+  id: 6bd93eaf-8acb-430f-9127-7a543afb091c
+  # Checked 2026-12-02: mapped collection (writes as the signed-in user's
+  # hydra account); /cmip6/tmp/staging exists and is writable; a folder made
+  # there is owned by that account on hydra. Same collection as globus_url in
+  # site/_variables.yml (/cmip6/data/ = /proj/cmip6/data).
+  note: VAST (mapped collection, root /proj)
+  data_access: true
   staging_root: /proj/cmip6/tmp/staging
-  collection_path: /proj/cmip6/tmp/staging  # CONFIRM
+  collection_path: /cmip6/tmp/staging
 
 sources:
   # ESGF data nodes. Index records may carry a `globus:<id>/<path>` URL; if
