@@ -1,0 +1,49 @@
+# G2: EC-Earth3-CC historical only
+schema_version: 1
+created: '2026-12-02T19:12:27.970302Z'
+created_by: plan_repairs.py (blongworth)
+inputs:
+  esgf: /user/blongworth/whoi-cmip/runs/2026-12-02_ecearth3cc/esgf
+  ncinfo: /user/blongworth/whoi-cmip/runs/2026-11-12_L4/ncinfo
+  gaps: /user/blongworth/whoi-cmip/runs/2026-11-12_L4/gaps
+actions:
+- action: redownload
+  reason: nc_empty+size_mismatch
+  dataset_id: CMIP6.CMIP.EC-Earth-Consortium.EC-Earth3-CC.historical.r1i1p1f1.fx.areacella.gr.v20210616
+  local_path: /proj/cmip6/data/cmip6/CMIP/EC-Earth-Consortium/EC-Earth3-CC/historical/r1i1p1f1/fx/areacella/gr/1/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc
+  drs_rel_path: CMIP/EC-Earth-Consortium/EC-Earth3-CC/historical/r1i1p1f1/fx/areacella/gr/1/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc
+  url: https://esgf-node.ornl.gov/thredds/fileServer/css03_data/CMIP6/CMIP/EC-Earth-Consortium/EC-Earth3-CC/historical/r1i1p1f1/fx/areacella/gr/v20210616/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc
+  mirrors:
+  - https://g-52ba3.fd635.8443.data.globus.org/css03_data/CMIP6/CMIP/EC-Earth-Consortium/EC-Earth3-CC/historical/r1i1p1f1/fx/areacella/gr/v20210616/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc
+  - http://esgf-data04.diasjp.net/thredds/fileServer/esg_dataroot/CMIP6/CMIP/EC-Earth-Consortium/EC-Earth3-CC/historical/r1i1p1f1/fx/areacella/gr/v20210616/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc
+  globus:
+  - globus:dea29ae8-bb92-4c63-bdbc-260522c92fe8/css03_data/CMIP6/CMIP/EC-Earth-Consortium/EC-Earth3-CC/historical/r1i1p1f1/fx/areacella/gr/v20210616/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc
+  - globus:8896f38e-68d1-4708-bce4-b1b3a3405809/css03_data/CMIP6/CMIP/EC-Earth-Consortium/EC-Earth3-CC/historical/r1i1p1f1/fx/areacella/gr/v20210616/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc
+  checksum: 7b17541345de3d80ccac30fa779b6f7c18d47414da4f597dc0ae599fe8b547d9
+  checksum_type: SHA256
+  size_bytes: 57555
+  evidence:
+    nc_status: empty
+    esgf_status: size_mismatch
+    local_size: 0
+    esgf_size: 57555
+    esgf_checksum: 7b17541345de3d80ccac30fa779b6f7c18d47414da4f597dc0ae599fe8b547d9
+    esgf_version: v20210616
+- action: quarantine
+  reason: nc_empty+size_mismatch
+  dataset_id: CMIP6.CMIP.EC-Earth-Consortium.EC-Earth3-CC.historical.r1i1p1f1.fx.areacella.gr.v20210616
+  local_path: /proj/cmip6/data/cmip6/CMIP/EC-Earth-Consortium/EC-Earth3-CC/historical/r1i1p1f1/fx/areacella/gr/1/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc
+  drs_rel_path: CMIP/EC-Earth-Consortium/EC-Earth3-CC/historical/r1i1p1f1/fx/areacella/gr/1/areacella_fx_EC-Earth3-CC_historical_r1i1p1f1_gr.nc
+  url: null
+  mirrors: []
+  globus: []
+  checksum: null
+  checksum_type: null
+  size_bytes: null
+  evidence:
+    nc_status: empty
+    esgf_status: size_mismatch
+    local_size: 0
+    esgf_size: 57555
+    esgf_checksum: 7b17541345de3d80ccac30fa779b6f7c18d47414da4f597dc0ae599fe8b547d9
+    esgf_version: v20210616
