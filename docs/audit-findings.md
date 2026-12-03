@@ -398,7 +398,7 @@ that shell); the G3 lines are copied to
 `runs/2026-12-02_ecearth3cc/moves_g3.jsonl`, the log to use for any
 rollback. Set `R` on the same line as the command.
 
-### Zero-byte files: 14,462 (open, Phase B repair worklist)
+### Zero-byte files: 14,462 (14,455 repaired; 7 open)
 2.0% of 732,134 files are 0 bytes (`nc_status = empty`): `EC-Earth3-CC` 14,378,
 `SAM0-UNICON` 44, `CAS-ESM2-0` 33, `KACE-1-0-G` 4, `CESM2-WACCM` 3.
 `EC-Earth3-CC` empties are single-year monthly files in `1pctCO2` (7,427 of
@@ -413,7 +413,10 @@ bulk event (failed copy or restore?). Other groups not checked.
   `path_filename_mismatch` (see label mismatches). Build the worklist from
   `ncinfo` (`nc_status = empty`), not from the catalog's invalid list.
 
-Open: re-fetch from ESGF, after the versioning question.
+Status (2026-12-03): 14,455 re-fetched from ESGF and replaced in place
+(`CAS-ESM2-0` 33, `SAM0-UNICON` 44, `EC-Earth3-CC` 14,378; sections above).
+Open: `CESM2-WACCM` 3 (no reachable copy; leave or quarantine) and
+`KACE-1-0-G` 4 (after the label decision).
 
 ### Non-standard filenames: 2,216 `bad_filename` (open, decision)
 Excluded from the catalog. Do not loosen the parser or `reorg` them.
@@ -482,9 +485,10 @@ Open: ESGF is needed to pick which overlapping file to keep and which gaps are
 upstream.
 
 ### Changes since the 2022 list
-- **SAM0-UNICON piControl `Amon/tasmax`: 9 files gone** (open):
-  `…_054101-055012.nc` to `…_062101-063012.nc` are in the 2022 list; the dir now
-  starts at 063101. Not searched for elsewhere. Open: was this deliberate?
+- **SAM0-UNICON piControl `Amon/tasmax`: 9 files gone** (fixed 2026-11-30):
+  `…_054101-055012.nc` to `…_062101-063012.nc` are in the 2022 list; the dir
+  started at 063101. Re-fetched from ESGF with the SAM0-UNICON repair (63
+  missing `tasmax` files in all; see "ESGF repair: SAM0-UNICON").
 - **Only in the scan** (report-only): +651 `.nc` net (660 only in the scan, 9
   only in the list). 73 are the `CAS-ESM2-0` (33) and `SAM0-UNICON` (40)
   empties; `FGOALS-g3` (8) and `ScenarioMIP/CAS-ESM2-0` (1) are non-empty and

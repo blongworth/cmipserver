@@ -1,9 +1,0 @@
-# G2b: EC-Earth3-CC 1pctCO2 Amon tas
-schema_version: 1
-created: '2026-12-02T19:12:27.970302Z'
-created_by: plan_repairs.py (blongworth)
-inputs:
-  esgf: /user/blongworth/whoi-cmip/runs/2026-12-02_ecearth3cc/esgf
-  ncinfo: /user/blongworth/whoi-cmip/runs/2026-11-12_L4/ncinfo
-  gaps: /user/blongworth/whoi-cmip/runs/2026-11-12_L4/gaps
-actions: []

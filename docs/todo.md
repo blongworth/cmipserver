@@ -250,19 +250,22 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
 - [x] `SAM0-UNICON` repaired (2026-11-30): 44 empties replaced, 71 missing
   files added (piControl `tasmax`, 1pctCO2 `sos`) via ORNL/ANL replicas;
   `check_nc` 14,623/14,623 ok (`audit-findings.md`).
-- [ ] Next `check_esgf.py --issues`: `EC-Earth3-CC`, the
-  gap/overlap source_ids, then the whole store (version map for every `1/`
-  dir).
-- [ ] Commit the repair manifests from hydra
-  (`manifests/repairs/2026-11-30-*.yaml`, `manifests/moves/2026-11-30-{cas,sam0}.yaml`).
+- [x] `check_esgf.py --issues` on `EC-Earth3-CC` (2026-12-02).
+- [ ] Next `check_esgf.py --issues`: the gap source_ids (`--issue-class
+  missing`) and overlap source_ids (`--issue-class duplicated`), then the
+  whole store (version map for every `1/` dir).
+- [x] Commit the repair manifests from hydra (2026-12-03): CAS-ESM2-0,
+  SAM0-UNICON, the CESM2-WACCM pilot and the EC-Earth3-CC batches
+  (`manifests/repairs/2026-1*-*.yaml`, `manifests/moves/2026-1*-*.yaml`).
 - [x] Replica URL fallback in `download_esgf` (built 2026-11-30, after the
   SAM0-UNICON batch failed on an unreachable SNU data node): `urls` in
   `esgf_files`, `mirrors` in redownload actions, tried in order, a host that
   can't connect is skipped for the rest of the run, `url` in the log.
 - [ ] Checksums on a candidate set: bulk-event files, overlap and gap
   datasets, a 0.1% random sample.
-- [ ] `plan_repairs.py` → review → `download_esgf.py` to staging (Slurm for
-  EC-Earth3-CC).
+- [x] `plan_repairs.py` → review → download to staging for the empty-file
+  batches (CAS-ESM2-0 and SAM0-UNICON over HTTPS, EC-Earth3-CC over Globus;
+  2026-11-30 to 2026-12-03).
 - [x] Globus downloads into staging (built 2026-12-02; runbook 6, "Globus
   transfers"): `scripts/download_globus.py` (plan, login, submit, status,
   finalize), `src/whoi_cmip/globus.py`, `manifests/globus.yaml`,
@@ -280,17 +283,21 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   (`audit-findings.md`, "ESGF repair over Globus: EC-Earth3-CC"). For later
   batches, decide Globus or HTTPS from `plan` (files and GB per source
   collection).
+- [ ] Clean up staging: the G1 trial copy in `/proj/cmip6/tmp/staging/g0`
+  and the empty `CMIP/NCAR/CESM2-WACCM/` dirs left by the pilot.
 - [ ] `plan_moves.py --verify`: print progress (hashing a large batch is
   silent for tens of minutes).
 - [ ] Later: an unattended Globus identity (client credentials) for
   scheduled updates, with IT and HPC sign-off; the secret goes in a file
   only root can read on HPC, never the repo.
-- [ ] Apply, additive first (written approval per manifest, `--limit 2`
-  first): missing files into `single` dirs (incl. SAM0 `tasmax` 9, GISS
-  lig127k 3000-3099 if on ESGF); then empties replaced in place
-  (CESM2-WACCM, CAS-ESM2-0, SAM0, EC-Earth3-CC; KACE after its label
-  decision). `check_nc` on touched dirs,
-  rebuild, check and promote `whoi_cmip6`.
+- [x] Empties replaced in place, with SAM0-UNICON's missing files (incl.
+  the `tasmax` 9): CAS-ESM2-0, SAM0-UNICON (2026-11-30), EC-Earth3-CC
+  (2026-12-03); 14,455 of 14,462 fixed, `whoi_cmip6` promoted. Left:
+  CESM2-WACCM 3 (no copy), KACE-1-0-G 4 (after its label decision).
+- [ ] Apply the gap batch (written approval per manifest, `--limit 2`
+  first): missing files into `single` dirs (incl. GISS lig127k 3000-3099
+  if on ESGF). `check_nc` on touched dirs, rebuild, check and promote
+  `whoi_cmip6`.
 - [ ] **Move native CESM out of `cmip6/`** (decision 2026-11-30; runbook
   7c): confirm the destination name (proposed `/proj/cmip6/data/cesm`),
   check the prefixes against the scan, plan with `plan_moves.py relocate`,
