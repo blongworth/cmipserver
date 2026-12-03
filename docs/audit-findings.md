@@ -345,7 +345,7 @@ after it finished: `downloaded`, size and SHA256 equal to ESGF
 (`e05d3ec2…f32`), the same checksum as the store copy. Not installed;
 the trial copy is to be removed. Records: `runs/2026-12-02_G1/` on hydra.
 
-### ESGF repair over Globus: EC-Earth3-CC (2026-12-02; G2 and G2b done, rest open)
+### ESGF repair over Globus: EC-Earth3-CC (2026-12-02 to 2026-12-03, done)
 `check_esgf --issues --source-id EC-Earth3-CC` (ORNL bridge) and
 `plan_repairs`: 14,378 `redownload` (307.25 GB) + 14,378 `quarantine`
 (`nc_empty+size_mismatch`), exactly the register's EC-Earth3-CC empties;
@@ -379,6 +379,24 @@ Estimate for the rest (~306 GB, ~14,200 files): transfer ~1.5-2.5 h (two
 source nodes in parallel; small files, so likely an upper bound),
 `finalize` and `plan_moves --verify` ~35-40 min each (Slurm). Over HTTPS
 the same batch would take days.
+
+G3 (the rest, 2026-12-03): manifest
+`manifests/repairs/2026-12-02-ec-earth3-cc-g3.yaml`, made from the full one
+by keeping only actions whose store file was still 0 bytes (14,212
+`redownload` + 14,212 `quarantine`), so G2 and G2b files were not sent
+again. Globus from ORNL and ANL; `finalize` and `plan_moves --verify` on
+Slurm (`plan_moves` prints nothing until it ends: ~40 min of silent
+hashing). 28,424 moves applied, problems=0; afterwards none of the 14,378
+EC-Earth3-CC placeholders is still empty. Rescan of the EC-Earth3-CC dirs
+plus `check_nc`: 99,666 `.nc`, all `ok` (`runs/2026-12-02_ecearth3cc/
+{scan_post,ncinfo_post}`). `whoi_cmip6` rebuilt with
+`NCINFO=<L4 ncinfo>:<ncinfo_post>`, every check passed, promoted: 31,058 ->
+31,123 datasets.
+Note: the G3 `apply_moves` runs were logged to
+`runs/2026-11-30_esgf/moves.jsonl` (`R` still pointed at the old run in
+that shell); the G3 lines are copied to
+`runs/2026-12-02_ecearth3cc/moves_g3.jsonl`, the log to use for any
+rollback. Set `R` on the same line as the command.
 
 ### Zero-byte files: 14,462 (open, Phase B repair worklist)
 2.0% of 732,134 files are 0 bytes (`nc_status = empty`): `EC-Earth3-CC` 14,378,
@@ -934,5 +952,6 @@ Draft questions (not sent):
 | G1 | Globus, one ESGF file from ANL into `staging/g0` (hydra login node), 2026-12-02 | 1 `.nc`, 0.24 GB | n/a | `downloaded`; SHA256 equals ESGF and the store copy; see "Globus transfers: G1" |
 | G2 | Globus, EC-Earth3-CC historical (1 all-empty dataset) from ORNL, through approved install, 2026-12-02 | 1 `.nc`, 57.6 kB | n/a | `downloaded`; 2 moves applied, problems=0; `areacella` sum 5.1006e14 m² |
 | G2b | Globus, EC-Earth3-CC 1pctCO2 `Amon/clt` (ORNL + ANL), through approved install, 2026-12-02 | 165 `.nc`, 0.89 GB | n/a | 34.8 MB/s per task; `finalize` 6.2 s; 330 moves; 1,980 steps 1850-2014 |
+| G3 | Globus, rest of EC-Earth3-CC (ORNL + ANL), Slurm `finalize` and `plan_moves --verify`, approved install, 2026-12-03 | 14,212 `.nc`, ~306 GB | 99,666 ok (rescanned dirs) | 28,424 moves, problems=0; 0 placeholders left; `whoi_cmip6` 31,058 -> 31,123 datasets |
 
 In X2-X4, ncinfo rows equal the scan's `.nc` count.

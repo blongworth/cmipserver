@@ -274,12 +274,14 @@ Numeric `1/` dirs are matched to ESGF by name and size and repaired in place
   account); the ORNL bridge returns `globus:` URLs in File records (ANL
   `eagle.alcf.anl.gov` and ORNL collections, ids in `globus.yaml`). Left:
   GDEX collection id and ds633.x terms.
-- [ ] Globus rollout ladder G0-G3 (runbook 6), then EC-Earth3-CC over
-  Globus. G0, G1 and G2 passed 2026-12-02 (`audit-findings.md`, "Globus
-  transfers: G1" and "ESGF repair over Globus: EC-Earth3-CC"). G2b (one
-  full 1pctCO2 dataset, 165 files) passed too. Next: the remaining ~14,212
-  files (G3). Decide Globus or HTTPS per batch from `plan` (files and GB per
-  source collection).
+- [x] Globus rollout ladder G0-G3 (runbook 6) and the EC-Earth3-CC repair
+  over Globus: G0-G2b passed 2026-12-02, G3 (14,212 files) done 2026-12-03;
+  all 14,378 placeholders replaced, `whoi_cmip6` promoted
+  (`audit-findings.md`, "ESGF repair over Globus: EC-Earth3-CC"). For later
+  batches, decide Globus or HTTPS from `plan` (files and GB per source
+  collection).
+- [ ] `plan_moves.py --verify`: print progress (hashing a large batch is
+  silent for tens of minutes).
 - [ ] Later: an unattended Globus identity (client credentials) for
   scheduled updates, with IT and HPC sign-off; the secret goes in a file
   only root can read on HPC, never the repo.
