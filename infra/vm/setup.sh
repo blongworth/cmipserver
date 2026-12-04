@@ -56,7 +56,7 @@ runuser -u www-data -- test -r /vast/cmip6/data ||
 
 say apache
 install -m 0644 "$apache_src/cmip.conf" /etc/apache2/sites-available/cmip.conf
-a2enmod -q ssl headers ratelimit qos expires env
+a2enmod -q ssl headers ratelimit qos expires env deflate
 a2dissite -q 000-default || true
 a2ensite -q cmip
 apachectl configtest

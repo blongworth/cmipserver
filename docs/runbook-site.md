@@ -120,6 +120,9 @@ and restores it when it exits. If a job was killed, check
 - **VM config:** edit under `infra/`, merge (CI runs `infra/apache/ci_test.sh`
   on the Apache config), update a checkout on the VM, then
   `sudo infra/vm/setup.sh`.
+- **Compression:** site JSON (`data/`) is gzipped by `mod_deflate` (the
+  catalog summary is ~17 MB raw, ~0.5 MB gzipped). Check with
+  `curl -sI -H 'Accept-Encoding: gzip' https://cmip.whoi.edu/data/catalog_summary.json | grep -i content-encoding`.
 
 ## Disk
 

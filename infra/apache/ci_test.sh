@@ -9,7 +9,7 @@
 # Checks (docs/deploy-plan.md §5.2 and §8, docs/vm-spec.md §4 and §6): config
 # syntax; http redirects to https; pages served from the current release;
 # /download/<path>.nc served from the fake store with byte ranges (206) and no
-# compression; listings, non-.nc files and symlinks in the store refused;
+# compression; site JSON gzipped; listings, non-.nc files and symlinks in the store refused;
 # path traversal refused; security and cache headers.
 
 set -euo pipefail
@@ -42,7 +42,7 @@ mkdir -p "$crt"
 
 # modules as in the cmip.conf header (qos is optional: <IfModule>)
 cp "$here/cmip.conf" /etc/apache2/sites-available/cmip.conf
-a2enmod -q ssl headers ratelimit expires env alias mime
+a2enmod -q ssl headers ratelimit expires env alias mime deflate
 a2dissite -q 000-default || true
 a2ensite -q cmip
 apache2ctl configtest
@@ -68,6 +68,7 @@ check "redirect target" https://cmip.whoi.edu/browse.html "$(header Location $h/
 check "/ page" 200 "$(code $b/)"
 check "/browse.html" 200 "$(code $b/browse.html)"
 check "site data (data/site_config.json)" 200 "$(code $b/data/site_config.json)"
+check "site data gzipped" gzip "$(header Content-Encoding $b/data/site_config.json -H 'Accept-Encoding: gzip')"
 check "no site listing" 403 "$(code $b/data/)"
 
 nc=$b/download/cmip6/x/tas.nc
