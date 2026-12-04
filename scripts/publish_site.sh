@@ -45,6 +45,9 @@ rel=$SITE_ROOT/releases
 tmp=$rel/.tmp-$stamp
 mkdir -p "$rel"
 rsync -a "$src"/ "$tmp"/
+# the VM pulls as another user: the release must be world-readable whatever the
+# source's modes were (a mktemp -d source made it 700: 20261204T154539Z)
+chmod -R a+rX "$tmp"
 printf 'stamp=%s\ncommit=%s\ncatalog_version=%s\nfiles=%s\nsha256=%s\n' \
   "$stamp" "$commit" "$catver" "$n" "$sum" >"$tmp/BUILD_OK"
 mv "$tmp" "$rel/$stamp"

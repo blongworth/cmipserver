@@ -65,6 +65,7 @@ echo "catalog_version: $catalog_version ($newest)"
 uv run scripts/summarize_catalog.py "${args[@]}" --products manifests/catalogs.yaml --out site/data
 saved=$(mktemp)
 out=$(mktemp -d "${TMPDIR:-/tmp}/cmip-site.XXXXXX")
+chmod 755 "$out" # mktemp -d is 700; publish copies this mode to the release dir
 cp site/_variables.yml "$saved"
 trap 'cp "$saved" site/_variables.yml && rm -f "$saved"; rm -rf "$out"' EXIT
 uv run scripts/write_site_config.py --production site/_production.yml \
