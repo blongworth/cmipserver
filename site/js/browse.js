@@ -301,7 +301,8 @@ async function main() {
     const box = el("input", {type: "search", class: "form-control form-control-sm facet-filter",
       id: `facet-${f.key}-filter`, placeholder: `Filter ${f.label.toLowerCase()}…`, "aria-label": `Filter ${f.label} values`});
     box.addEventListener("input", () => { state.facetText.set(f.key, box.value); renderFacetList(f); });
-    const summaryEl = el("summary", {}, el("span", {class: "facet-title"}, f.label), el("span", {class: "facet-picked"}));
+    const summaryEl = el("summary", {}, el("span", {class: "facet-title"}, f.label), el("span", {class: "facet-picked"}),
+      el("span", {class: "facet-n"})); // values available with the current search and filters
     const details = el("details", {class: "facet", open: !f.more, "data-facet": f.key}, summaryEl, box, list);
     const s = {details, list, box, summaryEl};
     sections.set(f.key, s);
@@ -342,6 +343,9 @@ async function main() {
     if (text && shown.length === 0) items.push(el("li", {class: "small text-body-secondary"}, "No match"));
     put(s.list, items);
     s.summaryEl.querySelector(".facet-picked").textContent = picked.size ? ` (${picked.size})` : "";
+    const n = s.summaryEl.querySelector(".facet-n");
+    n.textContent = fmt(nonzero.length);
+    n.title = `${plural(nonzero.length, "value")} available`;
     // Hide a facet with nothing to pick (e.g. CMIP6 facets for reanalysis),
     // never one with picks.
     s.details.hidden = picked.size === 0 && nonzero.length === 0;

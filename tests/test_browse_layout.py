@@ -74,6 +74,36 @@ def _box(page: Page, selector: str) -> dict:
     return box
 
 
+def test_facet_titles_show_available_values(browser, server, request):
+    page = _open(browser, request, WIDE)
+    page.goto(f"{server.url}/{PAGE}")
+    _ready(page)
+
+    def n(key: str):
+        return page.locator(f'[data-facet="{key}"] summary .facet-n')
+
+    # variables split from "so,thetao,zos": tas, tos, pr, so, thetao, zos
+    expect(n("variable_id")).to_have_text("6")
+    expect(n("variable_id")).to_have_attribute("title", "6 values available")
+    expect(n("experiment_id")).to_have_text("2")
+    expect(n("source_id")).to_have_text("2")
+
+    page.locator('[data-facet="source_id"] li', has_text="ModelB").locator(
+        "input"
+    ).check()
+    expect(n("experiment_id")).to_have_text("1")  # historical only
+    expect(n("variable_id")).to_have_text("2")  # tas, pr
+    # a facet's own picks don't narrow it (OR within a facet)
+    expect(n("source_id")).to_have_text("2")
+
+    # right-aligned with the value counts in the list below
+    title = _box(page, '[data-facet="experiment_id"] summary .facet-n')
+    value = _box(page, '[data-facet="experiment_id"] li .facet-count')
+    assert title["x"] + title["width"] == pytest.approx(
+        value["x"] + value["width"], abs=1
+    )
+
+
 def test_table_ends_with_filter_panel_on_wide_screens(browser, server, request):
     page = _open(browser, request, WIDE)
     page.goto(f"{server.url}/{PAGE}")

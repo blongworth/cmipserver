@@ -324,6 +324,14 @@ $browse-panel-height: calc(100vh - 6rem);
   color: $whoi-dark-blue;
   cursor: pointer;
 }
+// Number of values available, in line with the value counts below it.
+.browse-facets .facet-n {
+  float: right;
+  font-weight: 400;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: $whoi-gray-11;
+}
 .browse-facets .facet-picked {
   color: $whoi-blue;
 }
