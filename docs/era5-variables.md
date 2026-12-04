@@ -68,10 +68,15 @@ python -c "import polars as pl; print(pl.read_csv('/proj/cmip6/catalog/live/whoi
 
 ## Proposed
 
-- **Monthly updates, final ERA5 only.** 0.25° hourly single levels, 0.25°
-  6-hourly pressure levels, and monthly means are extended monthly, about
+- **Monthly updates, final ERA5 only.** 0.25° hourly single levels and the
+  monthly means (single and pressure levels) are extended monthly, about
   three months behind real time. Downloads with any ERA5T time steps are
-  rejected. All other sets stay as they are.
+  rejected.
+- **Delete the 1° and 6-hourly data** (~15.1 TB, 97,834 files): all 1° sets
+  and the 0.25° 6-hourly single and pressure levels. They are no longer
+  updated and stay in the catalog until removed. Afterwards the only
+  pressure-level ERA5 is the monthly means.
+- **Daily surface latent heat flux** (2022–2023) stays as it is.
 - **Replace the ERA5T files** listed above with final ERA5.
 - **Optional `era5t` collection** (undecided): recent months only, kept
   separate and replaced or removed as final ERA5 arrives, if users want it.

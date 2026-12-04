@@ -532,10 +532,12 @@ tree).
 
 Decision (2026-11-18): ERA5 is updated monthly from the Copernicus Climate
 Data Store (CDS), **final ERA5 only**. Kept current: `single-levels/1hr` (33
-variables), `pressure-levels/6hr` (5 variables, 37 levels) and the monthly
-means (single and pressure levels). The 1 deg 3hr/6hr groups, 6hr single
-levels and daily latent heat flux are frozen history. Groups with a `cds`
-block in `manifests/products/era5.yaml` are the ones updated.
+variables) and the monthly means (single and pressure levels). The 1 deg
+3hr/6hr groups, 6hr single and pressure levels and daily latent heat flux are
+frozen history; updates to `pressure-levels/6hr` stopped 2026-12-04, and the
+1 deg and 6hr groups are proposed for deletion (`docs/audit-findings.md`,
+ERA5, "Proposed deletions"). Groups with a `cds` block in
+`manifests/products/era5.yaml` are the ones updated.
 
 How the source updates (CDS dataset pages, checked 2026-11-18):
 

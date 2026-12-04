@@ -148,7 +148,6 @@ def test_repo_era5_manifest_loads():
     assert m.is_cds and m.store_prefix == "era5/reanalysis"
     fetchable = sorted(g.remote_dir for g in m.groups if g.cds)
     assert fetchable == [
-        "pressure-levels/6hr",
         "pressure-levels/monthly-means",
         "single-levels/1hr",
         "single-levels/monthly-means",

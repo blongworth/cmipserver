@@ -16,6 +16,8 @@ Code for reorganizing and cataloguing the WHOI CMIP6 holdings on VAST
   the catalogs): `vocab.py`, `vocab_sources.py`, snapshots in `vocab/sources/`;
   steps in `docs/audit-runbook.md` 8b.
 - Open items: `docs/todo.md`.
+- ERA5 repair, backfill and monthly updates: `docs/era5-plan.md` (step by
+  step, with STOP points for the maintainer).
 
 ## Project
 

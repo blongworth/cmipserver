@@ -198,8 +198,8 @@ planning in `docs/deploy-plan.md` and `docs/audit-runbook.md` first.
   account, licences, `~/.cdsapirc`, reachability from login/compute nodes;
   L1 one day + one monthly file; L2 ERA5T audit over 2022 on and reviewed
   replacement (44 monthly-means files for 2025, 1hr December 2025);
-  L3 backfill (~44k requests, ~2 TB: 1hr from 2022-11/2023-01, 6hr
-  pressure levels from 2022-11); L4 `scrontab` on the 8th, then
+  L3 backfill (1hr from 2022-11/2023-01; 6hr pressure levels dropped
+  2026-12-04, so the ~44k requests / ~2 TB estimate is high); L4 `scrontab` on the 8th, then
   `auto_install: additions` after two clean manual months.
 - [ ] **ERA5 1hr `geopotential`**: a constant field (orography), ~23 GB/yr
   if updated daily. Keep it in the updated group, or drop it from updates.
@@ -332,8 +332,8 @@ Re-fetch from the source (repair plan):
 - [ ] BRAN2020: 3 files with wrong times (`south_salt_1999_330`,
   `north_temp_2000_085`, `north_temp_2003_229`).
 - [ ] ERA5: pressure-level monthly means 2022 stop in September
-  (`geopotential`, `specific_humidity`, `temperature`); 6hr
-  `volumetric_soil_water_layer_4` has `1998-11` holding October.
+  (`geopotential`, `specific_humidity`, `temperature`). (6hr
+  `volumetric_soil_water_layer_4` `1998-11`: moot if the 6hr data is deleted.)
 - [ ] GREP daily gaps (longest 1999-06-26 to 2001-06-30), or list as incomplete.
 
 Set aside after a checksum pass (quarantine, never delete):
@@ -345,6 +345,12 @@ Set aside after a checksum pass (quarantine, never delete):
 - [ ] `era5/quarantine_2022_20260807T140218` (28 files): delete once the owner
   confirms.
 - [ ] Litter: `.DS_Store`, `._*`, `*.nc.lck`, `index.html` and `wget-log` under HYCOM.
+
+Delete (need approval):
+- [ ] ERA5 1 deg and 6-hourly sets: `single-levels/3hr`, `single-levels/6hr`,
+  `pressure-levels/3hr`, `pressure-levels/6hr` (incl. `Z`); 97,834 files,
+  ~15.1 TB. Decided 2026-12-04; `docs/audit-findings.md`, ERA5, "Proposed
+  deletions".
 
 Decide what to do with:
 - [ ] `ORAS5` yearly `.tar.gz` archives (extract, and where, or leave listed).

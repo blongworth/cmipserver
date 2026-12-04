@@ -713,6 +713,26 @@ the incomplete files were re-fetched and the old ones set aside; nothing in the
 quarantine is needed. Proposal: delete after the owner confirms. Outside the
 catalog root.
 
+**Proposed deletions** (decided 2026-12-04; open: approval). Stop updating
+the 1 deg and 6-hourly data and delete it from the store. Updates to
+`pressure-levels/6hr` were dropped from `products/era5.yaml` (no `cds` block);
+the other sets were already frozen. Sizes from the X4 scan:
+
+| Dir | Contents | `.nc` | TB |
+|---|---|---:|---:|
+| `single-levels/3hr` | 1 deg, 7 dirs, 1979-2021 | 3,568 | 0.213 |
+| `single-levels/6hr` | 0.25 deg, 25 variables, 1979-2022 | 13,200 | 1.601 |
+| `pressure-levels/3hr` | 1 deg `uvq`, 37 levels, 1979-2021 | 507 | 1.786 |
+| `pressure-levels/6hr` | 0.25 deg, 5 variables, 37 levels, 1979-2022-10; 1 deg `Z` | 80,559 | 11.492 |
+| **Total** | | **97,834** | **15.092** |
+
+After deletion the only pressure-level ERA5 left is the monthly means. The
+groups stay in the manifest and catalog until the files are removed, then are
+dropped (and the `catalogs.yaml` caveats on 1 deg dirs and 6hr soil water).
+Deletion goes through plan, approve, apply like any move. Moot once done: the
+6hr `volumetric_soil_water_layer_4` 1998-11 re-fetch, and the provenance part
+of owner question 2.
+
 **ERA5T on the store** (open; found 2026-11-19 with `plan_product.py
 --check-expver` on the mount, read-only). New-CDS files carry an `expver`
 per time step: `0001` final ERA5, `0005` ERA5T (preliminary; the CDS

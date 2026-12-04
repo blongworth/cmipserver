@@ -6,10 +6,12 @@
 # Updates (decided 2026-11-18; docs/audit-runbook.md "Updating ERA5"): groups
 # with a `cds` block are fetched from the Copernicus CDS by plan_product.py /
 # download_product.py, final ERA5 only (expver 0001; a month is planned once
-# it is final_lag_months old). Kept current: 1hr single levels, 6hr pressure
-# levels, monthly means (single and pressure levels). Groups without a `cds`
-# block (1 deg 3hr/6hr, 6hr single levels, daily latent heat flux) are frozen
-# history: never planned. Monthly-means year files grow each month and are
+# it is final_lag_months old). Kept current: 1hr single levels and monthly
+# means (single and pressure levels). Groups without a `cds` block (1 deg
+# 3hr/6hr, 6hr single and pressure levels, daily latent heat flux) are frozen
+# history: never planned. The 1 deg and 6hr groups are proposed for deletion
+# (2026-12-04; docs/audit-findings.md, ERA5, "Proposed deletions"); they stay
+# catalogued until removed. Monthly-means year files grow each month and are
 # replaced (quarantine-and-install, reviewed). ERA5T is never put in this
 # tree; if wanted, it gets its own product (era5t) and catalog.
 #
@@ -113,6 +115,7 @@ groups:
     - vertical_integral_of_northward_water_vapour_flux
     - vertically_integrated_moisture_divergence
   # 3-hourly, 1 deg, one file per month (1979-2021)
+  # Frozen; proposed for deletion.
   - remote_dir: single-levels/3hr
     frequency: 3hr
     level: sfc-1deg
@@ -132,6 +135,7 @@ groups:
       olr: top_net_thermal_radiation
       sp: surface_pressure
   # 6-hourly, one file per month (1979-2022)
+  # Frozen; proposed for deletion.
   - remote_dir: single-levels/6hr
     frequency: 6hr
     level: sfc
@@ -225,6 +229,7 @@ groups:
     - volumetric_soil_water_layer_3
     - volumetric_soil_water_layer_4
   # 3-hourly u, v, q, 1 deg, 37 levels, one file per month (1979-2021)
+  # Frozen; proposed for deletion.
   - remote_dir: pressure-levels/3hr
     frequency: 3hr
     level: plev-1deg
@@ -233,6 +238,7 @@ groups:
     variables:
     - uvq
   # 6-hourly geopotential, 1 deg, 200/500/850 hPa, one file per month (1979-2021)
+  # Frozen; proposed for deletion.
   - remote_dir: pressure-levels/6hr
     frequency: 6hr
     level: plev3-1deg
@@ -242,19 +248,13 @@ groups:
     - Z
     aliases:
       Z: geopotential
-  # 6-hourly, 37 levels, one file per day (1979-2022). Updated.
+  # 6-hourly, 37 levels, one file per day (1979-2022). Frozen (updates
+  # stopped 2026-12-04); proposed for deletion.
   - remote_dir: pressure-levels/6hr
     frequency: 6hr
     level: plev
     path_template: "{remote_dir}/{variable}/{file}"
     file_pattern: "{date:%Y-%m-%d}_{variable}.nc"
-    cds:
-      dataset: reanalysis-era5-pressure-levels
-      product_type: reanalysis
-      start: 1979-01-01
-      request:
-        time: ["00:00", "06:00", "12:00", "18:00"]
-        pressure_level: ["1", "2", "3", "5", "7", "10", "20", "30", "50", "70", "100", "125", "150", "175", "200", "225", "250", "300", "350", "400", "450", "500", "550", "600", "650", "700", "750", "775", "800", "825", "850", "875", "900", "925", "950", "975", "1000"]
     variables:
     - geopotential
     - specific_humidity
