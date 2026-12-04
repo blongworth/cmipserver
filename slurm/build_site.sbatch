@@ -1,9 +1,15 @@
 #!/bin/bash
 # Build the site from the live catalogs and publish it to /proj/cmip6/site for
 # the VM to pull (with /srv/cmip/HOLD on the VM it stays on staging until
-# promoted). Submit by hand from the repo root; not scheduled.
+# promoted). Submit by hand from the repo root; not scheduled. Use the wrapper,
+# which mails failures to $CMIP_NOTIFY_EMAIL (set it in ~/.bashrc):
 #
-#   mkdir -p logs && sbatch slurm/build_site.sbatch
+#   scripts/submit_site_build.sh
+#
+# The site renders into a fresh folder on the node's local disk ($TMPDIR or
+# /tmp), not site/_site: Quarto's cleanup of site/_site on VAST NFS failed
+# intermittently with "Directory not empty" (logs/site_456050.log). The repo's
+# site/_site is left alone (local preview only).
 #
 # Production settings: site/_production.yml plus catalog_version (the date of
 # the newest catalog CSV) are written into site/_variables.yml for the render
@@ -12,7 +18,7 @@
 # Catalogs: every enabled product in manifests/catalogs.yaml (read from
 # /proj/cmip6/catalog/live/whoi_<name>.csv; a missing one fails the job).
 # Override with names, with or without the whoi_ prefix:
-#   sbatch --export=ALL,CATALOGS="cmip6 20crv3" slurm/build_site.sbatch
+#   scripts/submit_site_build.sh --export=ALL,CATALOGS="cmip6 20crv3"
 #
 #SBATCH --job-name=cmip-site
 #SBATCH --cpus-per-task=2
@@ -58,9 +64,10 @@ echo "catalog_version: $catalog_version ($newest)"
 
 uv run scripts/summarize_catalog.py "${args[@]}" --products manifests/catalogs.yaml --out site/data
 saved=$(mktemp)
+out=$(mktemp -d "${TMPDIR:-/tmp}/cmip-site.XXXXXX")
 cp site/_variables.yml "$saved"
-trap 'cp "$saved" site/_variables.yml && rm -f "$saved"' EXIT
+trap 'cp "$saved" site/_variables.yml && rm -f "$saved"; rm -rf "$out"' EXIT
 uv run scripts/write_site_config.py --production site/_production.yml \
   --set "catalog_version=$catalog_version"
-uv run quarto render site --profile production
-scripts/publish_site.sh --publish
+uv run quarto render site --profile production --output-dir "$out"
+scripts/publish_site.sh --publish "$out"

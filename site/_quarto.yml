@@ -6,11 +6,13 @@ project:
   pre-render: ../scripts/write_site_config.py
   # Points CDN scripts (notebook pages) at site/vendor/; fails on any other.
   post-render: ../scripts/localize_site_scripts.py
+  # Anchored with "/": unanchored patterns match at any depth and copied a stale
+  # site/_site/ into the HPC build, which renders to another --output-dir.
   resources:
-    - data/
-    - js/
-    - vendor/
-    - robots.txt
+    - /data/
+    - /js/
+    - /vendor/
+    - /robots.txt
 
 shortcodes:
   - _filters/old-site.lua
