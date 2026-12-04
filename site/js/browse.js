@@ -102,7 +102,10 @@ async function main() {
 
   // ---- search box ----
   const search = /** @type {HTMLInputElement} */ ($("browse-search"));
+  // disabled while loading; keep anything typed meanwhile unless ?search= is set
+  if (!params.has("search") && search.value) state.search = search.value;
   search.value = state.search;
+  search.disabled = false;
   let searchTimer = 0;
   search.addEventListener("input", () => {
     clearTimeout(searchTimer);
@@ -111,6 +114,7 @@ async function main() {
 
   // ---- table ----
   const Tabulator = tabulator.TabulatorFull;
+  $("browse-table").replaceChildren(); // the loading placeholder
   let syncing = false; // true while the page (not the user) changes the selection
   const columnDefs = [
     {formatter: "rowSelection", titleFormatter: "rowSelection", hozAlign: "center", headerHozAlign: "center",
@@ -490,6 +494,16 @@ ${block(path, rs, "dsets.update({k: cat[k].to_dask() for k in keys})")}`).join("
     return {urls: urls.slice(0, config.wget_max_files), total: list.reduce((a, d) => a + d.n_files, 0)};
   }
 
+  // The HTTPS URL list fetches files/*.json shards, so build it only once its
+  // tab has been opened.
+  const httpsPane = $("gd-https").closest(".tab-pane");
+  let httpsShown = !httpsPane || httpsPane.classList.contains("active");
+  if (httpsPane) {
+    document.querySelector(`[aria-controls="${httpsPane.id}"]`)?.addEventListener("shown.bs.tab", () => {
+      if (!httpsShown) { httpsShown = true; renderGetData(); }
+    });
+  }
+
   let gdToken = 0;
   async function renderGetData() {
     const token = ++gdToken;
@@ -510,6 +524,11 @@ ${block(path, rs, "dsets.update({k: cat[k].to_dask() for k in keys})")}`).join("
          el("p", {}, "On HPC these paths work as shown. Over the SMB share, see the ",
            el("a", {href: "access.html"}, "access page"), " for the share name.")]
       : [el("p", {}, "Storage paths are shown only on the internal site.")]));
+    if (!httpsShown) return;
+    if (!$("gd-urls-download")) {
+      put($("gd-https"), el("p", {class: "text-body-secondary browse-loading-inline"},
+        el("span", {class: "spinner-border spinner-border-sm", "aria-hidden": "true"}), " Building the URL list…"));
+    }
     const {urls, total} = await urlList(list);
     if (token !== gdToken) return; // a newer render started
     const blob = URL.createObjectURL(new Blob([urls.join("\n") + "\n"], {type: "text/plain"}));
@@ -538,6 +557,7 @@ ${block(path, rs, "dsets.update({k: cat[k].to_dask() for k in keys})")}`).join("
 
   render();
   $("browse").dataset.ready = "true";
+  $("browse").setAttribute("aria-busy", "false");
 }
 
 function renderIntro(stats, config) {
@@ -559,4 +579,10 @@ main().catch((err) => {
   console.error(err);
   put($("browse-intro"), el("div", {class: "alert alert-danger"},
     "The dataset browser could not load: ", String(err?.message ?? err)));
+  // drop the loading placeholders; the search box stays disabled
+  for (const id of ["browse-collections", "browse-facets"]) put($(id));
+  if ($("browse-table").querySelector(".browse-loading")) {
+    put($("browse-table"), el("p", {class: "text-body-secondary p-3"}, "Not loaded."));
+  }
+  $("browse").setAttribute("aria-busy", "false");
 });

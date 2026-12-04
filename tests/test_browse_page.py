@@ -289,7 +289,11 @@ f.addEventListener("load", async () => {
       const li = $$(`[data-facet="${k}"] li`).find((li) => li.querySelector(".facet-value")?.textContent === v);
       li.querySelector("input").click(); await sleep(200);
     };
+    // the HTTPS tab builds its URL list (and fetches files/*.json) when opened
+    const shards = () => w.performance.getEntriesByType("resource").filter((e) => e.name.includes("/data/files/")).length;
     const urlsTxt = async () => {
+      $(`[aria-controls="${$("#gd-https").closest(".tab-pane").id}"]`).click();
+      await until(() => $("#gd-urls-download"));
       await sleep(300);
       const a = $("#gd-urls-download");
       return await (await fetch(a.href)).text();
@@ -394,6 +398,22 @@ def test_basket_survives_filters_and_feeds_get_data():
         if d["dataset_id"] == key
         for f in FILES["files/cmip6.json"][key]
     )
+
+
+def test_loading_state_and_lazy_url_list():
+    res = run_probe(
+        "const a = {busy: $('#browse').getAttribute('aria-busy'),"
+        " left: $$('.browse-skeleton, .browse-loading').length,"
+        " disabled: $('#browse-search').disabled, before: shards()};"
+        "const urls = await urlsTxt();"
+        "out({...a, after: shards(), n: urls.trim().split(String.fromCharCode(10)).length});"
+    )
+    assert res["busy"] == "false"
+    assert res["left"] == 0
+    assert res["disabled"] is False
+    assert res["before"] == 0  # no file lists until the HTTPS tab is opened
+    assert res["after"] > 0
+    assert res["n"] == sum(d["n_files"] for d in SUMMARY)
 
 
 def test_no_vocabulary_falls_back_to_variable_ids():

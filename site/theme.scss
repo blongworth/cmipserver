@@ -213,6 +213,70 @@ div.cell-output-display .btn-quarto.btn-outline-secondary {
 .browse-chip-x:hover {
   color: $whoi-coral;
 }
+// Loading placeholders in browse.qmd, sized like the real content so nothing
+// jumps when browse.js replaces them. The spinner waits 300 ms, so fast loads
+// show no flash; the shimmer is only for people who allow motion.
+.browse-skeleton {
+  display: block;
+  height: 0.9rem;
+  margin: 0.45rem 0;
+  border-radius: 0.25rem;
+  background: var(--bs-secondary-bg);
+}
+.browse-skeleton-pill {
+  display: inline-block;
+  width: 7rem;
+  height: 1.9rem;
+  margin: 0;
+  border-radius: var(--bs-border-radius-sm);
+}
+.browse-skeleton-facet {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid $whoi-gray-10;
+}
+.browse-skeleton-facet .browse-skeleton:first-child {
+  width: 45%;
+  height: 1.1rem;
+}
+.browse-skeleton-facet .browse-skeleton:not(:first-child) {
+  width: 85%;
+}
+.browse-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  height: 60vh; // Tabulator's height in browse.js
+  color: var(--bs-secondary-color);
+  border: 1px solid $whoi-gray-10;
+}
+.browse-loading,
+.browse-loading-inline {
+  animation: browse-appear 0s 300ms both;
+}
+@keyframes browse-appear {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .browse-skeleton {
+    background: linear-gradient(90deg, var(--bs-secondary-bg) 25%, var(--bs-tertiary-bg) 50%, var(--bs-secondary-bg) 75%);
+    background-size: 200% 100%;
+    animation: browse-shimmer 1.4s ease-in-out infinite;
+  }
+  @keyframes browse-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
 .browse-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
