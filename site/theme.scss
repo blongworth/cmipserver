@@ -164,6 +164,9 @@ div.cell-output-display .btn-quarto.btn-outline-secondary {
 }
 
 // ---- Browse page (site/js/browse.js) ----
+// Height of the filter panel and the results (count row + table) side by
+// side on wide screens.
+$browse-panel-height: calc(100vh - 6rem);
 .browse-top {
   display: grid;
   gap: 0.6rem;
@@ -246,7 +249,7 @@ div.cell-output-display .btn-quarto.btn-outline-secondary {
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  height: 60vh; // Tabulator's height in browse.js
+  height: 100%;
   color: var(--bs-secondary-color);
   border: 1px solid $whoi-gray-10;
 }
@@ -282,6 +285,12 @@ div.cell-output-display .btn-quarto.btn-outline-secondary {
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
+.browse-table-wrap {
+  height: 60vh; // stacked under the filters on narrow screens
+}
+.browse-table {
+  height: 100%;
+}
 @media (min-width: 992px) {
   .browse-main {
     grid-template-columns: 18rem minmax(0, 1fr);
@@ -289,9 +298,20 @@ div.cell-output-display .btn-quarto.btn-outline-secondary {
   .browse-facets {
     position: sticky;
     top: 4.5rem;
-    max-height: calc(100vh - 6rem);
+    max-height: $browse-panel-height;
     overflow-y: auto;
     padding-right: 0.5rem;
+  }
+  // The table fills what the count row leaves, so it ends with the filters.
+  .browse-results {
+    display: flex;
+    flex-direction: column;
+    height: $browse-panel-height;
+  }
+  .browse-table-wrap {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
   }
 }
 .browse-facets .facet,

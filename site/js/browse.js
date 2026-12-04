@@ -154,7 +154,7 @@ async function main() {
     data: [],
     index: "dataset_id",
     layout: "fitDataStretch",
-    height: "60vh",
+    height: "100%", // of .browse-table-wrap (site/theme.scss)
     renderVertical: "virtual",
     selectableRows: true,
     selectableRowsRangeMode: "click",

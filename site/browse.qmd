@@ -47,8 +47,10 @@ include-in-header:
           <button id="browse-csv" type="button" class="btn btn-sm btn-outline-secondary">Download table (CSV)</button>
         </span>
       </div>
-      <div id="browse-table" class="browse-table">
-        <div class="browse-loading" aria-hidden="true"><span class="spinner-border text-secondary" aria-hidden="true"></span> Loading the catalog…</div>
+      <div class="browse-table-wrap">
+        <div id="browse-table" class="browse-table">
+          <div class="browse-loading" aria-hidden="true"><span class="spinner-border text-secondary" aria-hidden="true"></span> Loading the catalog…</div>
+        </div>
       </div>
     </section>
   </div>
