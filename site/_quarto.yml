@@ -13,9 +13,14 @@ project:
     - /js/
     - /vendor/
     - /robots.txt
+    # Source notebooks, for the download link (_filters/notebook-download.lua).
+    - /notebooks/*.ipynb
 
 shortcodes:
   - _filters/old-site.lua
+
+filters:
+  - _filters/notebook-download.lua
 
 website:
   title: "WHOI CMIP Data Server"

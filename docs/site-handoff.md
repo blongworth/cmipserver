@@ -179,6 +179,9 @@ Notes:
 - `ruff format` also formats `site/notebooks/*.ipynb`. A format change
   changes the notebook source, so the next render re-executes it. Commit the
   updated `site/_freeze/` afterwards.
+- Each notebook page links to its source `.ipynb` (no outputs) for download:
+  `site/_filters/notebook-download.lua` adds the link and `project.resources`
+  in `site/_quarto.yml` copies `notebooks/*.ipynb` to the output.
 - On HPC, set `WHOI_CMIP_CATALOG=<production json>` before re-rendering the
   notebook against the real catalog.
 - Before the GitHub repo exists: confirm the Actions versions in `check.yml`
