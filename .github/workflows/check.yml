@@ -62,7 +62,7 @@ jobs:
       # test_browse_layout drives it with Playwright, no browser download);
       # skipped by the Test step above because the site is not rendered yet.
       - name: Browser tests
-        run: uv run pytest tests/test_browse_page.py tests/test_browse_layout.py
+        run: uv run pytest tests/test_browse_page.py tests/test_browse_layout.py tests/test_browse_intake.py
         env:
           REQUIRE_BROWSER: "1"
 

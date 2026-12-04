@@ -15,8 +15,8 @@ import re
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
-from test_browse_page import CHROME, MISSING, PAGE, REQUIRED, _data, _Server
+from playwright.sync_api import Browser, Page, Route, expect
+from test_browse_page import MISSING, PAGE, REQUIRED, _data, _Server
 
 RESULTS = Path(__file__).resolve().parent.parent / "test-results"
 WIDE = {"width": 1400, "height": 1000}  # filters beside the table (>= 992 px)
@@ -26,14 +26,6 @@ pytestmark = pytest.mark.skipif(
     MISSING and not REQUIRED,
     reason="needs Chrome and a rendered site (quarto render site --no-execute)",
 )
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=CHROME, headless=True)
-        yield b
-        b.close()
 
 
 @pytest.fixture
