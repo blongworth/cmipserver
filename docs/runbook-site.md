@@ -5,7 +5,8 @@ Day-to-day operations for the static site. Design and setup:
 VM requirements: `docs/vm-spec.md`.
 
 - **HPC:** the repo clone builds and publishes with
-  `slurm/build_site.sbatch`. Builds are run by hand; nothing is scheduled yet.
+  `slurm/build_site.sbatch`, submitted with `scripts/submit_site_build.sh`.
+  Builds are run by hand; nothing is scheduled yet.
 - **VAST:** releases in `/proj/cmip6/site` (`LATEST`, `releases/<stamp>/`,
   14 kept). The VM sees it read-only as `/vast/cmip6/site`.
 - **VM:** `cmip-pull.timer` runs `/srv/cmip/bin/pull_site.sh` as `cmipsite`
@@ -26,8 +27,13 @@ pull() { sudo -u cmipsite /srv/cmip/bin/pull_site.sh "$@"; }
 3. On HPC, in the clone:
 
    ```bash
-   git pull && mkdir -p logs && sbatch slurm/build_site.sbatch
+   git pull && scripts/submit_site_build.sh
    ```
+
+   The wrapper mails a failed build to `$CMIP_NOTIFY_EMAIL`. Set it once in
+   `~/.bashrc` (`export CMIP_NOTIFY_EMAIL=<your address>`), not in the repo.
+   Without it the wrapper warns and submits anyway: Slurm here has no mail
+   domain, so failure mail without `--mail-user` reaches no one.
 
    The VM picks the release up within 15 minutes of the job ending (later
    if `HOLD` is set: see below). Check `https://cmip.whoi.edu/BUILD_OK`
@@ -49,7 +55,8 @@ systemctl list-timers cmip-pull.timer
 `current` and `staging` should both point at the `LATEST` stamp unless
 `HOLD` is set.
 
-On HPC: `logs/site_<job>.log`; Slurm mails on failure.
+On HPC: `logs/site_<job>.log`; Slurm mails `$CMIP_NOTIFY_EMAIL` on failure
+(when submitted with `scripts/submit_site_build.sh`).
 
 ## Bad release
 
@@ -93,6 +100,14 @@ release. Read `logs/site_<job>.log`, fix, and re-run. Common causes:
   and the variable search and Variables page are empty.
 - Quarto on `PATH` (`$HOME/opt/quarto/bin`) differs from the version CI uses
   (`.github/workflows/check.yml`).
+- `ERROR: Directory not empty (os error 39): remove .../site/_site` (jobs
+  before 2026-12-04): Quarto's cleanup of `site/_site` on VAST NFS failed
+  intermittently, about one render in eight. The job now renders into a fresh
+  folder on the node's local disk and does not touch `site/_site`. If it shows
+  up again for another folder, re-run.
+- A `warning: could not remove .../releases/<stamp>` after `published` is the
+  same NFS problem in pruning old releases. The release is fine; the next
+  publish retries the prune.
 
 The job writes production values into `site/_variables.yml` for the render
 and restores it when it exits. If a job was killed, check
@@ -100,7 +115,8 @@ and restores it when it exits. If a job was killed, check
 
 ## Alerts and checks
 
-- Slurm mail on a failed build.
+- Slurm mail on a failed build (to `$CMIP_NOTIFY_EMAIL`, via
+  `scripts/submit_site_build.sh`).
 - Pull failures: `journalctl -u cmip-pull` (no mail yet).
 - Not set up yet (deploy-plan §7): uptime monitor on `/`, alert when
   `BUILD_OK` is older than 48 hours, certificate expiry.
@@ -120,6 +136,9 @@ and restores it when it exits. If a job was killed, check
 - **VM config:** edit under `infra/`, merge (CI runs `infra/apache/ci_test.sh`
   on the Apache config), update a checkout on the VM, then
   `sudo infra/vm/setup.sh`.
+- **Compression:** site JSON (`data/`) is gzipped by `mod_deflate` (the
+  catalog summary is ~17 MB raw, ~0.5 MB gzipped). Check with
+  `curl -sI -H 'Accept-Encoding: gzip' https://cmip.whoi.edu/data/catalog_summary.json | grep -i content-encoding`.
 
 ## Disk
 

@@ -16,6 +16,31 @@ import polars as pl
 import pytest
 import xarray as xr
 
+
+@pytest.fixture(scope="session")
+def browser():
+    """Playwright Chromium on the Chrome that test_browse_page finds (no
+    Playwright browser download). For the browser tests only."""
+    from playwright.sync_api import sync_playwright
+    from test_browse_page import CHROME
+
+    if CHROME is None:
+        pytest.skip("no Chrome or Chromium")
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, headless=True)
+        yield b
+        b.close()
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_makereport(item, call):
+    """Keep each phase's report on the item (item.rep_call etc.) so fixtures
+    can tell whether the test failed (test_browse_layout saves a trace)."""
+    rep = yield
+    setattr(item, f"rep_{rep.when}", rep)
+    return rep
+
+
 DRS = "CMIP/NCAR/CESM2/historical/r1i1p1f1"
 V = "v20190308"
 SRC = {

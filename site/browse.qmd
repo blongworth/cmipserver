@@ -2,19 +2,27 @@
 title: "Browse datasets"
 page-layout: full
 toc: false
+# Fetch browse.js's imports in parallel with it. (A rel="preload" of
+# catalog_summary.json made the page's fetch fail at random in headless
+# Chrome, so the summary is fetched by browse.js only.)
+include-in-header:
+  text: |
+    <link rel="modulepreload" href="js/common.js">
+    <link rel="modulepreload" href="vendor/tabulator-tables/tabulator_esm.min.js">
 ---
 
 ```{=html}
-<div id="browse" class="browse">
-  <div id="browse-intro"><p>Loading the catalog…</p></div>
+<div id="browse" class="browse" aria-busy="true">
+  <div id="browse-intro" role="status"><p>Loading the catalog…</p></div>
   <noscript><div class="alert alert-warning">The dataset browser needs JavaScript.</div></noscript>
   <div id="browse-warning"></div>
 
   <div class="browse-top">
     <label class="visually-hidden" for="browse-search">Search datasets</label>
     <input id="browse-search" type="search" class="form-control browse-search"
-      placeholder='Search variables, models, experiments… e.g. "sea surface temperature"' autocomplete="off">
-    <div id="browse-collections" class="browse-collections" role="group" aria-label="Collection"></div>
+      placeholder='Search variables, models, experiments… e.g. "sea surface temperature"' autocomplete="off" disabled>
+    <div id="browse-collections" class="browse-collections" role="group" aria-label="Collection"><!-- skeletons: replaced by browse.js -->
+      <span class="browse-skeleton browse-skeleton-pill"></span><span class="browse-skeleton browse-skeleton-pill"></span><span class="browse-skeleton browse-skeleton-pill"></span></div>
     <div id="browse-chips" class="browse-chips" aria-live="polite"></div>
   </div>
 
@@ -22,7 +30,11 @@ toc: false
     <button id="browse-filters-toggle" type="button" class="btn btn-sm btn-outline-secondary d-lg-none mb-2"
       data-bs-toggle="collapse" data-bs-target="#browse-facets" aria-controls="browse-facets"
       aria-expanded="false">Filters</button>
-    <div id="browse-facets" class="browse-facets collapse d-lg-block" role="region" aria-label="Filters"></div>
+    <div id="browse-facets" class="browse-facets collapse d-lg-block" role="region" aria-label="Filters">
+      <div class="browse-skeleton-facet"><span class="browse-skeleton"></span><span class="browse-skeleton"></span><span class="browse-skeleton"></span><span class="browse-skeleton"></span></div>
+      <div class="browse-skeleton-facet"><span class="browse-skeleton"></span><span class="browse-skeleton"></span><span class="browse-skeleton"></span><span class="browse-skeleton"></span></div>
+      <div class="browse-skeleton-facet"><span class="browse-skeleton"></span><span class="browse-skeleton"></span><span class="browse-skeleton"></span><span class="browse-skeleton"></span></div>
+    </div>
     <section class="browse-results" aria-label="Results">
       <div class="browse-results-head">
         <span id="browse-count" aria-live="polite"></span>
@@ -35,7 +47,11 @@ toc: false
           <button id="browse-csv" type="button" class="btn btn-sm btn-outline-secondary">Download table (CSV)</button>
         </span>
       </div>
-      <div id="browse-table" class="browse-table"></div>
+      <div class="browse-table-wrap">
+        <div id="browse-table" class="browse-table">
+          <div class="browse-loading" aria-hidden="true"><span class="spinner-border text-secondary" aria-hidden="true"></span> Loading the catalog…</div>
+        </div>
+      </div>
     </section>
   </div>
 

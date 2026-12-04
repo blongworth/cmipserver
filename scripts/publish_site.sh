@@ -45,15 +45,20 @@ rel=$SITE_ROOT/releases
 tmp=$rel/.tmp-$stamp
 mkdir -p "$rel"
 rsync -a "$src"/ "$tmp"/
+# the VM pulls as another user: the release must be world-readable whatever the
+# source's modes were (a mktemp -d source made it 700: 20261204T154539Z)
+chmod -R a+rX "$tmp"
 printf 'stamp=%s\ncommit=%s\ncatalog_version=%s\nfiles=%s\nsha256=%s\n' \
   "$stamp" "$commit" "$catver" "$n" "$sum" >"$tmp/BUILD_OK"
 mv "$tmp" "$rel/$stamp"
 echo "$stamp" >"$SITE_ROOT/.LATEST.tmp"
 mv "$SITE_ROOT/.LATEST.tmp" "$SITE_ROOT/LATEST"
 
-# keep the newest KEEP releases
+# keep the newest KEEP releases. Not fatal: the release is already live, and a
+# recursive delete on VAST NFS can fail intermittently ("Directory not empty");
+# the next publish retries it.
 printf "%s\n" "$rel"/[0-9]*T*Z | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do
   echo "removing old release $old"
-  rm -rf "$old"
+  rm -rf "$old" || echo "warning: could not remove $old; next publish retries" >&2
 done
 echo "published $stamp"

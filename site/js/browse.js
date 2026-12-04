@@ -102,7 +102,10 @@ async function main() {
 
   // ---- search box ----
   const search = /** @type {HTMLInputElement} */ ($("browse-search"));
+  // disabled while loading; keep anything typed meanwhile unless ?search= is set
+  if (!params.has("search") && search.value) state.search = search.value;
   search.value = state.search;
+  search.disabled = false;
   let searchTimer = 0;
   search.addEventListener("input", () => {
     clearTimeout(searchTimer);
@@ -111,6 +114,7 @@ async function main() {
 
   // ---- table ----
   const Tabulator = tabulator.TabulatorFull;
+  $("browse-table").replaceChildren(); // the loading placeholder
   let syncing = false; // true while the page (not the user) changes the selection
   const columnDefs = [
     {formatter: "rowSelection", titleFormatter: "rowSelection", hozAlign: "center", headerHozAlign: "center",
@@ -150,7 +154,7 @@ async function main() {
     data: [],
     index: "dataset_id",
     layout: "fitDataStretch",
-    height: "60vh",
+    height: "100%", // of .browse-table-wrap (site/theme.scss)
     renderVertical: "virtual",
     selectableRows: true,
     selectableRowsRangeMode: "click",
@@ -297,7 +301,8 @@ async function main() {
     const box = el("input", {type: "search", class: "form-control form-control-sm facet-filter",
       id: `facet-${f.key}-filter`, placeholder: `Filter ${f.label.toLowerCase()}…`, "aria-label": `Filter ${f.label} values`});
     box.addEventListener("input", () => { state.facetText.set(f.key, box.value); renderFacetList(f); });
-    const summaryEl = el("summary", {}, el("span", {class: "facet-title"}, f.label), el("span", {class: "facet-picked"}));
+    const summaryEl = el("summary", {}, el("span", {class: "facet-title"}, f.label), el("span", {class: "facet-picked"}),
+      el("span", {class: "facet-n"})); // values available with the current search and filters
     const details = el("details", {class: "facet", open: !f.more, "data-facet": f.key}, summaryEl, box, list);
     const s = {details, list, box, summaryEl};
     sections.set(f.key, s);
@@ -338,6 +343,9 @@ async function main() {
     if (text && shown.length === 0) items.push(el("li", {class: "small text-body-secondary"}, "No match"));
     put(s.list, items);
     s.summaryEl.querySelector(".facet-picked").textContent = picked.size ? ` (${picked.size})` : "";
+    const n = s.summaryEl.querySelector(".facet-n");
+    n.textContent = fmt(nonzero.length);
+    n.title = `${plural(nonzero.length, "value")} available`;
     // Hide a facet with nothing to pick (e.g. CMIP6 facets for reanalysis),
     // never one with picks.
     s.details.hidden = picked.size === 0 && nonzero.length === 0;
@@ -430,6 +438,90 @@ async function main() {
     }
     return [...m];
   };
+  // Python for the Get data tab. Matching datasets are written as the
+  // cat.search() the filters stand for (intake-esm search: exact values, OR
+  // within a column, AND across columns, like the filters here); picked
+  // datasets, and searches that can't be written that way, as dataset keys.
+  const SEARCH_KEYS = FACETS.map((f) => f.key).filter((k) => k !== "standard_name");
+  const catalogRows = new Map(groups(rows, catalogDescriptor));
+  // master_id: the dataset key without its version
+  const masterId = (d) => d.dataset_id.slice(0, d.dataset_id.length - String(d.version).length - 1);
+  const column = (d, k) => (k === "master_id" ? masterId(d) : d[k]);
+
+  /**
+   * The cat.search() arguments ({column: [values]}) that give exactly the
+   * datasets `rs` in the catalog holding `all`, or null.
+   */
+  function searchQuery(all, rs) {
+    const ids = new Set(rs.map((d) => d.dataset_id));
+    const exact = (q) => {
+      const sets = Object.entries(q).map(([k, vs]) => [k, new Set(vs)]);
+      let n = 0;
+      for (const d of all) {
+        if (!sets.every(([k, vs]) => vs.has(column(d, k)))) continue;
+        if (!ids.has(d.dataset_id)) return false;
+        n++;
+      }
+      return n === ids.size;
+    };
+    const varRows = (keep) => all.filter(keep);
+    let vars = null; // catalog rows with the picked variables or standard names
+    const picked = state.picks.get("variable_id");
+    if (picked.size) vars = varRows((d) => d.variables.some((v) => picked.has(v)));
+    const names = state.picks.get("standard_name");
+    if (names.size) {
+      const byName = new Set(varRows((d) => d.standard_names.some((s) => names.has(s))));
+      vars = (vars ?? all).filter((d) => byName.has(d));
+    }
+    const q = {};
+    for (const key of SEARCH_KEYS) {
+      const p = state.picks.get(key);
+      if (key !== "variable_id" && p.size) q[key] = [...p];
+    }
+    const withVars = (vrows) => {
+      if (!vrows) return q;
+      // Several variables per file ("so,thetao,zos"): searching variable_id
+      // finds nothing or loads no variables (catalog page), so use master_id.
+      return vrows.some((d) => (d.variable_id ?? "").includes(","))
+        ? {...q, master_id: [...new Set(vrows.map(masterId))]}
+        : {...q, variable_id: [...new Set(vrows.map((d) => d.variable_id))]};
+    };
+    // without search text the filters are the query; with it, try the
+    // variables it found
+    for (const cand of [withVars(vars), withVars(rs)]) {
+      // leave out columns that narrow nothing here (product in its own catalog)
+      for (const k of Object.keys(cand)) {
+        const vs = new Set(cand[k]);
+        if (all.every((d) => vs.has(column(d, k)))) delete cand[k];
+      }
+      if (exact(cand)) return cand;
+    }
+    // Last try: the values the results have in each column, keeping only the
+    // columns needed for an exact match (e.g. "CESM2 historical" matches
+    // CESM2-FV2 and CESM2-WACCM too).
+    const fromResults = {...withVars(rs)};
+    for (const key of SEARCH_KEYS) {
+      if (key === "variable_id") continue;
+      const vs = new Set(rs.map((d) => d[key]));
+      if (!vs.has(null) && !vs.has(undefined)) fromResults[key] = [...vs];
+    }
+    if (!exact(fromResults)) return null;
+    for (const k of [...SEARCH_KEYS].reverse().concat("master_id")) {
+      if (!(k in fromResults)) continue;
+      const {[k]: _, ...rest} = fromResults;
+      if (exact(rest)) delete fromResults[k];
+    }
+    return fromResults;
+  }
+
+  const pyValue = (vs) => {
+    const items = [...vs].sort().map((v) => JSON.stringify(v));
+    if (items.length === 1) return items[0];
+    const line = `[${items.join(", ")}]`;
+    return line.length <= 60 ? line : `[\n${items.map((s) => `        ${s},`).join("\n")}\n    ]`;
+  };
+
+  /** Python for `list` (picked or matching datasets): {text, capped}. */
   function pythonSnippet(list) {
     const swap = internal
       ? ""
@@ -449,27 +541,42 @@ async function main() {
 for k, names in {
 ${ms.map((d) => `    "${d.dataset_id}": ${JSON.stringify(d.variable_id.split(",")).replace(/,/g, ", ")},`).join("\n")}
 }.items():
-    dsets[k] = dsets[k].reset_coords([n for n in names if n in dsets[k].coords])
+    if k in dsets:
+        dsets[k] = dsets[k].reset_coords([n for n in names if n in dsets[k].coords])
 `;
     };
-    const block = (path, rs, load) => `cat = intake.open_esm_datastore("${path}")
-${swap}
+    let capped = false;
+    const gs = groups(list, catalogDescriptor);
+    const one = gs.length === 1;
+    const blocks = gs.map(([path, rs]) => {
+      const q = state.basket.size ? null : searchQuery(catalogRows.get(path) ?? [], rs);
+      const open = `cat = intake.open_esm_datastore("${path}")${swap}`;
+      if (q) {
+        const args = Object.entries(q).map(([k, vs]) => `    ${k}=${pyValue(vs)},`);
+        const sub = args.length ? `cat.search(\n${args.join("\n")}\n)` : "cat  # every dataset in this catalog";
+        const big = rs.length > MAX_SNIPPET ? ": narrow the filters before loading them all" : "";
+        return `${open}
+sub = ${sub}
+# ${plural(rs.length, "dataset")}${big}
+${one ? "dsets = sub.to_dataset_dict()" : "dsets.update(sub.to_dataset_dict())"}${fixMulti(rs)}`;
+      }
+      const shown = rs.slice(0, MAX_SNIPPET);
+      if (shown.length < rs.length) capped = true;
+      const why = state.basket.size
+        ? "picked datasets"
+        : "this search can't be written as one cat.search(), so its datasets";
+      return `${open}
+# ${why}${shown.length < rs.length ? ` (first ${MAX_SNIPPET} of ${fmt(rs.length)})` : ""}
 keys = [
-${rs.map((d) => `    "${d.dataset_id}",`).join("\n")}
+${shown.map((d) => `    "${d.dataset_id}",`).join("\n")}
 ]
-${load}${fixMulti(rs)}`;
-    const gs = groups(list.slice(0, MAX_SNIPPET), catalogDescriptor);
-    if (gs.length === 1) {
-      const [path, rs] = gs[0];
-      return `import intake
-
-${block(path, rs, "dsets = {k: cat[k].to_dask() for k in keys}")}`;
-    }
-    return `import intake
-
-dsets = {}
-${gs.map(([path, rs]) => `
-${block(path, rs, "dsets.update({k: cat[k].to_dask() for k in keys})")}`).join("\n")}`;
+${one ? "dsets = {k: cat[k].to_dask() for k in keys}" : "dsets.update({k: cat[k].to_dask() for k in keys})"}${fixMulti(shown)}`;
+    });
+    if (!gs.length) return {text: "# no datasets match the search and filters", capped};
+    const text = one
+      ? `import intake\n\n${blocks[0]}`
+      : `import intake\n\ndsets = {}\n${blocks.map((b) => `\n${b}`).join("\n")}`;
+    return {text, capped};
   }
 
   const shards = new Map();
@@ -490,6 +597,16 @@ ${block(path, rs, "dsets.update({k: cat[k].to_dask() for k in keys})")}`).join("
     return {urls: urls.slice(0, config.wget_max_files), total: list.reduce((a, d) => a + d.n_files, 0)};
   }
 
+  // The HTTPS URL list fetches files/*.json shards, so build it only once its
+  // tab has been opened.
+  const httpsPane = $("gd-https").closest(".tab-pane");
+  let httpsShown = !httpsPane || httpsPane.classList.contains("active");
+  if (httpsPane) {
+    document.querySelector(`[aria-controls="${httpsPane.id}"]`)?.addEventListener("shown.bs.tab", () => {
+      if (!httpsShown) { httpsShown = true; renderGetData(); }
+    });
+  }
+
   let gdToken = 0;
   async function renderGetData() {
     const token = ++gdToken;
@@ -503,13 +620,19 @@ ${block(path, rs, "dsets.update({k: cat[k].to_dask() for k in keys})")}`).join("
     const capNote = list.length > MAX_SNIPPET
       ? el("p", {}, el("em", {}, `Showing the first ${MAX_SNIPPET} of ${fmt(list.length)} datasets. Narrow the filters or pick rows.`))
       : null;
-    put($("gd-python"), capNote ?? "", copyBlock(pythonSnippet(list), "python"),
+    const py = pythonSnippet(list);
+    put($("gd-python"), py.capped ? capNote : "", copyBlock(py.text, "python"),
       isPlaceholder(config.catalog_path) ? el("p", {}, el("em", {}, "The catalog path is not final yet (placeholder).")) : "");
     put($("gd-paths"), ...(internal
       ? [capNote ?? "", copyBlock(list.slice(0, MAX_SNIPPET).map((d) => `${config.vast_prefix}/${d.relative_path}/`).join("\n")),
          el("p", {}, "On HPC these paths work as shown. Over the SMB share, see the ",
            el("a", {href: "access.html"}, "access page"), " for the share name.")]
       : [el("p", {}, "Storage paths are shown only on the internal site.")]));
+    if (!httpsShown) return;
+    if (!$("gd-urls-download")) {
+      put($("gd-https"), el("p", {class: "text-body-secondary browse-loading-inline"},
+        el("span", {class: "spinner-border spinner-border-sm", "aria-hidden": "true"}), " Building the URL list…"));
+    }
     const {urls, total} = await urlList(list);
     if (token !== gdToken) return; // a newer render started
     const blob = URL.createObjectURL(new Blob([urls.join("\n") + "\n"], {type: "text/plain"}));
@@ -538,6 +661,7 @@ ${block(path, rs, "dsets.update({k: cat[k].to_dask() for k in keys})")}`).join("
 
   render();
   $("browse").dataset.ready = "true";
+  $("browse").setAttribute("aria-busy", "false");
 }
 
 function renderIntro(stats, config) {
@@ -559,4 +683,10 @@ main().catch((err) => {
   console.error(err);
   put($("browse-intro"), el("div", {class: "alert alert-danger"},
     "The dataset browser could not load: ", String(err?.message ?? err)));
+  // drop the loading placeholders; the search box stays disabled
+  for (const id of ["browse-collections", "browse-facets"]) put($(id));
+  if ($("browse-table").querySelector(".browse-loading")) {
+    put($("browse-table"), el("p", {class: "text-body-secondary p-3"}, "Not loaded."));
+  }
+  $("browse").setAttribute("aria-busy", "false");
 });

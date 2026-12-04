@@ -30,3 +30,6 @@ site/notebooks/*_files/
 # is committed.
 site/data/*
 !site/data/holdings.json
+
+# Playwright traces and screenshots of failed browser tests
+test-results/

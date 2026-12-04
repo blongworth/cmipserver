@@ -164,6 +164,9 @@ div.cell-output-display .btn-quarto.btn-outline-secondary {
 }
 
 // ---- Browse page (site/js/browse.js) ----
+// Height of the filter panel and the results (count row + table) side by
+// side on wide screens.
+$browse-panel-height: calc(100vh - 6rem);
 .browse-top {
   display: grid;
   gap: 0.6rem;
@@ -213,10 +216,80 @@ div.cell-output-display .btn-quarto.btn-outline-secondary {
 .browse-chip-x:hover {
   color: $whoi-coral;
 }
+// Loading placeholders in browse.qmd, sized like the real content so nothing
+// jumps when browse.js replaces them. The spinner waits 300 ms, so fast loads
+// show no flash; the shimmer is only for people who allow motion.
+.browse-skeleton {
+  display: block;
+  height: 0.9rem;
+  margin: 0.45rem 0;
+  border-radius: 0.25rem;
+  background: var(--bs-secondary-bg);
+}
+.browse-skeleton-pill {
+  display: inline-block;
+  width: 7rem;
+  height: 1.9rem;
+  margin: 0;
+  border-radius: var(--bs-border-radius-sm);
+}
+.browse-skeleton-facet {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid $whoi-gray-10;
+}
+.browse-skeleton-facet .browse-skeleton:first-child {
+  width: 45%;
+  height: 1.1rem;
+}
+.browse-skeleton-facet .browse-skeleton:not(:first-child) {
+  width: 85%;
+}
+.browse-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  height: 100%;
+  color: var(--bs-secondary-color);
+  border: 1px solid $whoi-gray-10;
+}
+.browse-loading,
+.browse-loading-inline {
+  animation: browse-appear 0s 300ms both;
+}
+@keyframes browse-appear {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .browse-skeleton {
+    background: linear-gradient(90deg, var(--bs-secondary-bg) 25%, var(--bs-tertiary-bg) 50%, var(--bs-secondary-bg) 75%);
+    background-size: 200% 100%;
+    animation: browse-shimmer 1.4s ease-in-out infinite;
+  }
+  @keyframes browse-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
 .browse-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
+}
+.browse-table-wrap {
+  height: 60vh; // stacked under the filters on narrow screens
+}
+.browse-table {
+  height: 100%;
 }
 @media (min-width: 992px) {
   .browse-main {
@@ -225,9 +298,20 @@ div.cell-output-display .btn-quarto.btn-outline-secondary {
   .browse-facets {
     position: sticky;
     top: 4.5rem;
-    max-height: calc(100vh - 6rem);
+    max-height: $browse-panel-height;
     overflow-y: auto;
     padding-right: 0.5rem;
+  }
+  // The table fills what the count row leaves, so it ends with the filters.
+  .browse-results {
+    display: flex;
+    flex-direction: column;
+    height: $browse-panel-height;
+  }
+  .browse-table-wrap {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
   }
 }
 .browse-facets .facet,
@@ -239,6 +323,14 @@ div.cell-output-display .btn-quarto.btn-outline-secondary {
   font-weight: 700;
   color: $whoi-dark-blue;
   cursor: pointer;
+}
+// Number of values available, in line with the value counts below it.
+.browse-facets .facet-n {
+  float: right;
+  font-weight: 400;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: $whoi-gray-11;
 }
 .browse-facets .facet-picked {
   color: $whoi-blue;
