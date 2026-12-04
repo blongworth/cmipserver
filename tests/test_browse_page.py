@@ -235,7 +235,12 @@ class _Server:
                 self.wfile.write(body)
 
         self.probe = ""
-        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        # The default listen backlog (5) drops some of Chrome's parallel
+        # connections on macOS, so pages failed to load at random.
+        server = type(
+            "Server", (http.server.ThreadingHTTPServer,), {"request_queue_size": 128}
+        )
+        self.httpd = server(("127.0.0.1", 0), H)
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
