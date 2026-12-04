@@ -16,6 +16,16 @@ import polars as pl
 import pytest
 import xarray as xr
 
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_makereport(item, call):
+    """Keep each phase's report on the item (item.rep_call etc.) so fixtures
+    can tell whether the test failed (test_browse_layout saves a trace)."""
+    rep = yield
+    setattr(item, f"rep_{rep.when}", rep)
+    return rep
+
+
 DRS = "CMIP/NCAR/CESM2/historical/r1i1p1f1"
 V = "v20190308"
 SRC = {
