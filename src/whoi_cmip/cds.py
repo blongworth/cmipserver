@@ -152,7 +152,7 @@ def expected(m: ProductManifest, start: date, end: date) -> pl.DataFrame:
             times = sorted(g.cds.request["time"])
             d = lo
             while d <= end:
-                for var in g.variables:
+                for var in g.cds_variables:
                     rows.append(
                         base
                         | {
@@ -180,7 +180,7 @@ def expected(m: ProductManifest, start: date, end: date) -> pl.DataFrame:
             if last < first:
                 continue
             months = list(range(first, last + 1))
-            for var in g.variables:
+            for var in g.cds_variables:
                 rows.append(
                     base
                     | {

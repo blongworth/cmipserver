@@ -173,6 +173,16 @@ def test_store_dir_in_expand(m):
             lambda s: s["groups"][1].update(remote_dir="single-levels/6hr"),
             "distinct",
         ),
+        (
+            lambda s: s["groups"][0]["cds"].update(frozen_variables=["nope"]),
+            "frozen_variables not in variables",
+        ),
+        (
+            lambda s: s["groups"][0]["cds"].update(
+                frozen_variables=s["groups"][0]["variables"]
+            ),
+            "every variable is frozen",
+        ),
     ],
 )
 def test_manifest_rejects(change, msg):
@@ -235,6 +245,19 @@ def test_expected_days_and_year_files(m):
     assert years.row(0, named=True)["n_steps"] == 12
     # the frozen 3hr group is never planned
     assert "single-levels/3hr" not in exp["group"].to_list()
+
+
+def test_frozen_variables_are_not_planned():
+    s = json.loads(json.dumps(SPEC))
+    g = s["groups"][0]
+    g["variables"] = [*g["variables"], "geopotential"]
+    g["cds"]["frozen_variables"] = ["geopotential"]
+    m = ProductManifest.model_validate(s)
+    assert "geopotential" in m.groups[0].variables  # still catalogued
+    exp = cds.expected(m, date(2026, 8, 30), date(2026, 8, 31))
+    days = exp.filter(group=g["remote_dir"])
+    assert days.height == 2 * (len(g["variables"]) - 1)
+    assert "geopotential" not in days["variable_id"].to_list()
 
 
 def test_expected_mid_month_end_drops_partial_month(m):

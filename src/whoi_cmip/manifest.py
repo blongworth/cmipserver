@@ -297,6 +297,9 @@ class CdsRequest(_Strict):
     # First date updates may fill (earlier files are history, never planned).
     start: date
     request: dict[str, str | list[str]] = Field(default_factory=dict)
+    # Group variables that are not updated: still catalogued, never planned
+    # (e.g. 1hr geopotential, a constant field).
+    frozen_variables: list[str] = Field(default_factory=list)
 
     @field_validator("request")
     @classmethod
@@ -391,6 +394,15 @@ class ProductGroup(_Strict):
             return self
         if self.aliases:
             raise ValueError(f"{self.remote_dir}: cds groups use CDS names, no aliases")
+        bad = set(self.cds.frozen_variables) - set(self.variables)
+        if bad:
+            raise ValueError(
+                f"{self.remote_dir}: frozen_variables not in variables {sorted(bad)}"
+            )
+        if set(self.variables) <= set(self.cds.frozen_variables):
+            raise ValueError(
+                f"{self.remote_dir}: every variable is frozen; drop the cds block"
+            )
         if self.dated:
             if date_spec(self.file_pattern) != "%Y-%m-%d":
                 raise ValueError(f"{self.remote_dir}: cds date files need %Y-%m-%d")
@@ -399,6 +411,12 @@ class ProductGroup(_Strict):
         elif not self.yearly:
             raise ValueError(f"{self.remote_dir}: cds groups need {{date}} or {{year}}")
         return self
+
+    @property
+    def cds_variables(self) -> list[str]:
+        """Variables updates plan (``variables`` minus ``cds.frozen_variables``)."""
+        frozen = set(self.cds.frozen_variables) if self.cds else set()
+        return [v for v in self.variables if v not in frozen]
 
     @property
     def cds_daily(self) -> bool:

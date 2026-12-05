@@ -68,7 +68,8 @@ source:
   # "additions" once two manual monthly runs were clean (ladder L4)
   auto_install: none
 groups:
-  # hourly, one file per day (1979-2025; geopotential 2023-2025 only). Updated.
+  # hourly, one file per day (1979-2025; geopotential 2023-2025 only). Updated,
+  # except geopotential (a constant field; maintainer, 2026-12-04).
   - remote_dir: single-levels/1hr
     frequency: 1hr
     level: sfc
@@ -78,6 +79,7 @@ groups:
       dataset: reanalysis-era5-single-levels
       product_type: reanalysis
       start: 1979-01-01
+      frozen_variables: [geopotential]
       request:
         time: ["00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00"]
     variables:

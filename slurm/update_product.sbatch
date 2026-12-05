@@ -26,7 +26,7 @@
 #SBATCH --job-name=update_product
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=8G
-#SBATCH --time=2-00:00:00
+#SBATCH --time=1-00:00:00  # hydra max (QOS whoi); resubmit with the same STAMP to resume
 #SBATCH --mail-type=END,FAIL
 #SBATCH --output=logs/update_product_%j.out
 
