@@ -425,6 +425,53 @@ def test_download_cds(tmp_path, m, store):
     assert (stage2 / (DAY.format("2026-08-31") + ".bad")).exists()
 
 
+def test_download_cds_checks_one_at_a_time(tmp_path, m, store):
+    # netCDF/HDF5 is not thread-safe: with workers > 1 the downloads overlap
+    # but the content checks (NetCDF reads) must not.
+    import threading
+    import time
+
+    exp = cds.expected(m, date(2026, 8, 27), date(2026, 8, 31)).filter(
+        group="single-levels/6hr"
+    )
+    fm = _fetch_manifest(cds.fetch_items(cds.status(exp, m, store, True), m))
+    assert len(fm.items) > 2
+    from whoi_cmip.products import check_fetched
+
+    lock = threading.Lock()
+    active, peak = [0], [0]
+
+    def check(path, item):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        time.sleep(0.05)
+        try:
+            return check_fetched(path, item)
+        finally:
+            with lock:
+                active[0] -= 1
+
+    # Like cdsapi, the fetcher only writes bytes (the files are made here,
+    # one at a time: writing NetCDF from several threads crashes too).
+    import shutil
+
+    made = {}
+    for i, it in enumerate(fm.items):
+        made[it.rel_path] = tmp_path / f"made{i}.nc"
+        _good(it, made[it.rel_path])
+
+    def fetch(item, target):
+        time.sleep(0.02)
+        shutil.copyfile(made[item.rel_path], target)
+
+    res = run(
+        fm, tmp_path / "s", None, execute=True, check=check, fetcher=fetch, workers=4
+    )
+    assert {r.status for r in res} == {"downloaded"}
+    assert peak[0] == 1
+
+
 def test_download_cds_needs_check_and_fetcher(tmp_path):
     it = _item(DAY.format("2026-08-31"), 4, "2026-08-31T00:00:00", "x")
     res = run(_fetch_manifest([it]), tmp_path / "s", None, execute=True)

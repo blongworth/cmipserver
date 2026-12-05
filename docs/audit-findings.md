@@ -762,6 +762,50 @@ Draft question for PIs (not sent):
 > main ERA5 collection stays final-only either way, so code and results
 > based on it would not change under you.
 
+**ERA5T audit, L2 (2026-12-04)**, jobs 456127 (monthly, 9 s) and 456128 (1hr,
+2 min 21 s); run dir `/proj/cmip6/updates/era5/2026-12-04_L2-audit/`.
+- 1hr, the 7 variables, 2023-2025: 7,455 `present_ok`, 217
+  `present_preliminary` (all of December 2025), as expected.
+- Monthly 2022-2025: 3 `present_incomplete` (pressure-level 2022) and the 44
+  expected 2025 `present_preliminary`, plus **11 not expected**: the 2022
+  files of the 11 wave variables (`mean_wave_period`,
+  `significant_height_of_*`, ...). These are old-CDS files (0.5 deg,
+  720 x 361, dim `time`, fetched 2023-01-14) with an `expver` dimension
+  (1, 5), so they hold ERA5T for late 2022. They are in `fetch-mon.yaml`;
+  replacing them gives new-CDS format for 2022 (as for the other 2022
+  monthly files). No `missing`, nothing unreadable.
+- Compute nodes reach CDS (`srun curl`, HTTP 200).
+- Set-aside list (1c'): `setaside.txt`, 23 files, 246.7 GB.
+
+**Pilot, L0/L1 (2026-12-04)**, run dir `updates/era5/2026-12-04_L1-pilot/`.
+CDS needed the dataset licences accepted (403 "required licences not
+accepted" until then). 1hr `2m_temperature` 2026-01-01: 69 s, 36 MB; monthly
+`2m_temperature` 2026 (Jan-Sep): 43 s, 12 MB. Both `expver` `0001`; names,
+units, grid, `valid_time`, CF-1.7 match the store neighbors. Installed
+(approved BL 2026-12-04). About 1 min per request; batch 3 (~28k requests,
+4 workers) estimated ~5 days on CDS if the rate holds.
+
+**Repair downloads, L2 (2026-12-04)**, run dir `updates/era5/2026-12-04_L2-audit/`.
+Jobs 456149/456150 (40 and 61 min for 47 + 217 files, ~14 GB): 3 good files
+marked `content_bad` ("NetCDF: HDF error" in the reference compare). Cause:
+`--workers 4` ran the NetCDF content checks in parallel threads, and
+netCDF/HDF5 is not thread-safe; the files pass when checked alone. Fixed in
+`download.py` (checks run one at a time; test in `test_cds.py`). Reruns
+456187/456188: all 47 monthly files ok. 1hr
+`10m_v_component_of_wind` 2025-12-18 fails every time: CDS answers from a
+result cached 2026-06-13 whose object-store URL returns `AccessDenied`
+(0 bytes). Replacement plans: 94 moves (monthly) and 432 (1hr) planned, 1
+`not_staged`; apply dry runs show no problems. Applied (approved BL
+2026-12-04): 94 + 432 moves, quarantine `20261204T165744Z`. The stuck file
+came on a retry with the hours listed in reverse order (`fetch-1hr-retry2.yaml`;
+a new request, so CDS made a fresh result): passed the check, replace plan
+`moves-replace-1hr-retry.yaml`, applied (approved BL 2026-12-04).
+Gate (`updates/era5/2026-12-04_L2-gate/`): monthly 165 `present_ok`, 11
+`present_preliminary` (the deferred 2022 wave files); 1hr all `present_ok`
+(2025-12-18 rechecked after the retry). Catalog rebuilt in the run dir: 117
+datasets (= live), 476,562 files; all checks pass except `data_vars` (ERA5
+data loads as coordinates, pre-existing; `docs/todo.md`).
+
 ### GLORYS12V1 (cataloged; open: duplicates)
 - **Monthly: 36 duplicate `_(1).nc` files.** 2019-2021 each have 24 files,
   `mercatorglorys12v1_gl12_mean_YYYYMM.nc` and `..._(1).nc`. Two pairs compared

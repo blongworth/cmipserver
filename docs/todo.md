@@ -101,6 +101,16 @@ approval, apply (`docs/audit-runbook.md`). Tick items off and date them.
   CSV. Keep CSV as the published default until users can be told a minimum
   intake-esm version; `summarize_catalog.py`, `check_catalog.py`,
   `build_vocab.py` and the docs read `.csv` today.
+- [ ] **ERA5 loads its data as coordinates** (found 2026-12-04, L2 catalog
+  check). `variable_id` in `whoi_era5` is the CDS name (`geopotential`,
+  `total_column_water_vapour`) but the file's variable is the short name
+  (`z`, `tcwv`), so intake-esm keeps no data variables: `z` etc. come back as
+  coordinates. Every ERA5 dataset is affected, and was when live was built
+  (2026-11-15, before the `data_vars` check existed). The `reset_coords`
+  snippet on the dataset page uses `variable_id`, so it doesn't help for
+  ERA5. Until fixed, ERA5 promotes need `--accept-failed data_vars`. Fix options: a
+  short-name column used as intake-esm's `variable_column_name`, or a
+  documented per-product workaround (`ds.reset_coords(<short names>)`).
 - [ ] **`variable_id` as a list column for multi-variable products** (found
   2026-11-24; GLORYS, GREP, HYCOM, SODA). The generic builder joins a file's
   variables with `,` (`so,thetao,zos`). intake-esm takes that as one variable
@@ -334,6 +344,10 @@ Re-fetch from the source (repair plan):
 - [ ] ERA5: pressure-level monthly means 2022 stop in September
   (`geopotential`, `specific_humidity`, `temperature`). (6hr
   `volumetric_soil_water_layer_4` `1998-11`: moot if the 6hr data is deleted.)
+- [ ] ERA5: the 2022 monthly-means files of the 11 wave variables hold ERA5T
+  (old-CDS, `expver` dim 1/5; L2 audit 2026-12-04). Left out of the L2 repair
+  (maintainer, 2026-12-04); list in
+  `updates/era5/2026-12-04_L2-audit/fetch-mon.full.yaml`.
 - [ ] GREP daily gaps (longest 1999-06-26 to 2001-06-30), or list as incomplete.
 
 Set aside after a checksum pass (quarantine, never delete):

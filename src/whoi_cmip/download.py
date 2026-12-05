@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -64,6 +65,11 @@ class Item(Protocol):
 
 # check(path, item) -> problem or None (e.g. ``products.check_fetched``).
 Check = Callable[[Path, Item], str | None]
+# Content checks read NetCDF, and the netCDF/HDF5 C libraries are not
+# thread-safe: with --workers > 1, overlapping reads raised "NetCDF: HDF
+# error" on good files (ERA5 L2, 2026-12-04). Downloads stay parallel; checks
+# run one at a time.
+_CHECK_LOCK = threading.Lock()
 # fetcher(item, target): CDS items (``cds.cdsapi_fetcher``); raises
 # FetchError (or OSError) on failure.
 Fetcher = Callable[[Item, Path], None]
@@ -161,8 +167,11 @@ def _verify(
     digest = sha256_file(path) if algo == "sha256" else _digest(path, algo)
     if a.checksum is not None and digest != a.checksum.lower():
         return False, "checksum_mismatch", digest, None
-    if check is not None and (problem := check(path, a)):
-        return False, "content_bad", digest, problem
+    if check is not None:
+        with _CHECK_LOCK:
+            problem = check(path, a)
+        if problem:
+            return False, "content_bad", digest, problem
     return True, "", digest, None
 
 
