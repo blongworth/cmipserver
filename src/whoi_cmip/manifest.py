@@ -67,10 +67,10 @@ class Requirement(_Strict):
 
     def expand(self) -> list[dict[str, str]]:
         keys = sorted(self.facets)
-        vals = [
-            self.facets[k] if isinstance(self.facets[k], list) else [self.facets[k]]
-            for k in keys
-        ]
+        vals: list[list[str]] = []
+        for k in keys:
+            v = self.facets[k]
+            vals.append(v if isinstance(v, list) else [v])
         return [dict(zip(keys, combo)) for combo in itertools.product(*vals)]
 
 
@@ -533,7 +533,9 @@ class ProductManifest(_Strict):
     def group_years(self, g: ProductGroup) -> list[int | None]:
         if not g.yearly:
             return [None]
-        y0, y1 = self.year_range(g)
+        yr = self.year_range(g)
+        assert yr is not None  # the validator requires years for yearly groups
+        y0, y1 = yr
         return list(range(y0, y1 + 1))
 
     def expand(self) -> list[dict]:
